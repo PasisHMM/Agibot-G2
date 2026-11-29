@@ -1,0 +1,142 @@
+# G2 Shirt Color — decisions and implementation plan
+
+Status: **Phase 1 done — waiting for your OK before phase 2 (ROS 2 node).** See section 5.
+
+## 1. Decisions (grill-me interview, 2026-11-29)
+
+| # | Topic | Decision |
+|---|-------|----------|
+| Q1 | Priority | Simulation must work end-to-end first. Order: (1) core + images/webcam, (2) ROS 2 node, (3) Isaac Sim, (4) real robot. |
+| Q2 | Sim platform | Lab VM (RTX 6000), existing `geniesim3` image (Isaac Sim 5.1). `geniesim4` (Isaac Sim 6.2) only if 5.1 blocks us. |
+| Q3 | People in sim | Isaac Sim human characters with recolored shirt material first, time-boxed to 2 working days; fallback = billboard with a real person photo (or textured mannequin). Sim proves integration; color accuracy is proven on real images. |
+| Q4 | Camera / distance | Head color camera (`kHeadColor`, 640x400) only; depth optional for a distance cut-off (default 3.5 m). People 1–3 m, mostly facing the robot. Sim characters at 1, 2, 3 m. |
+| Q5 | Trigger | Single entry point "analyze now, optional name", used by: ROS 2 topic in sim, typed input on webcam, our on-robot dialogue handler, and (if feasible) a LinkSoul skill. |
+| Q6 | Several people | Spoken answer for the closest person facing the robot (nose + both eyes visible); else the closest; no torso → "Nice to meet you, X! Please step a little closer so I can see you." JSON/image always list everyone. |
+| Q7 | Network | Internet allowed (cloud OK). Detection/color still run fully offline. |
+| Q8 | Colors | 13 base names (black, gray, white, red, orange, yellow, green, cyan, blue, purple, pink, brown, beige) + dark/light prefix (not for black/white/gray). < 35 % dominant share → "patterned … with A and B". Report visible outer layer. Gray-world white balance on. "I'm not quite sure, but …" below a confidence threshold. |
+| Q9 | Demo display | Robot: speech + own browser page (MJPEG, port 5001, does not clash with grasp demo's 5000) + JSON log. Sim: `rqt_image_view`, terminal, saved PNGs. Webcam: OpenCV window with FPS and stage timings. |
+| Q10 | Speed | On trigger: 5-frame burst, vote; answer starts ≤ 2 s after the name. Continuous: ≥ 10 FPS at 640 px on laptop/sim; robot every 3rd frame, smoothing over last 10 per track. Default `yolov8n-pose` @ 640; `s` and 320/480 via YAML. |
+| Q11 | Laptop | Phase 1: native Windows Python 3.12 venv (CUDA torch, RTX 4060, webcam). Phase 2: WSL2 Ubuntu 24.04 + ROS 2 Jazzy with a replay publisher (image folder / recording → `sensor_msgs/Image`). No Isaac Sim on the laptop. `ultralytics==8.4.145` (same as grasp demo). |
+| Q12 | Voice path | Main: on-robot GDK — call mode + `get_asr_text()` → parse "my name is X / I'm X / I am X" → analyze → `play_tts()`. Backup: LinkSoul AgentSDK. |
+| Q13 | Speech failure | Robot has never spoken so far. Run a speech diagnostic first; if speech fails, fallback is **text only** for now (browser page, terminal, JSON). |
+| Q14 | Robot access | Team is fixing robot access separately. Phase 4 begins with a read-only check script; nothing is installed on the robot without approval. |
+| Q15 | Repo | Local `D:\unic\Semester 6\Smart Factory\Agibot G2`, remote `https://github.com/PasisHMM/Agibot-G2` (`main`). Local commits only; push only on request. |
+| Q16 | Layout | Everything under `g2-shirt-color/`; repo root gets a short pointer README. |
+| Q17 | Accuracy test | Photos in `g2-shirt-color/data/eval/` (git-ignored, privacy). `labels.csv`: `filename,upper_color,lighting,notes` (lighting ∈ lab/daylight/indoor; label = closest person). Scores: base-color accuracy, stricter prefix accuracy, confusion table, per-stage timings, per-lighting breakdown. Saved G2 head-camera frames go in the same set. |
+
+## 2. Facts found (sources cited)
+
+- **Grasp demo** (github.com/superb-b/G2-robot-grasp-demo): YOLO runs **on the robot** (aarch64 venv, `torch==2.14.0`, CUDA 13 wheels, `ultralytics==8.4.145`). Setup screen must show `thor` → strongly suggests NVIDIA Jetson Thor (T5000); **not confirmed**, check script will verify. Frames: `gdk.Camera().get_latest_image(gdk.CameraType.kHeadColor, 500.0)` → JPEG bytes → `cv2.imdecode`; depth `kHeadDepth` → uint16 mm, not time-synced with color. Head RGB 640x400, fx≈304.3, cx≈321, cy≈199.3. Web panel on port 5000. SSH `agi@10.42.1.101`; env via `~/app/env.sh` and `~/app/gdk/scripts/env.sh`.
+- **G2 Python API** (robotfaq.vercel.app/docs/G2-python-api): `Interaction()` has `set_language`, `set_volume`, `set_wakeup_switch`, `set_audio_switch`, `set_call_mode`, `play_tts`, `play_audio`, `get_func_status`, `get_asr_text`, `register_callback(...)` (signature undocumented → read with `help()` on the robot). Display: only `set_display_switch`, `play_video`.
+- **Wake word** "Hi Genie" is built in (G2 user manual, agibot.com/filepage/296.html). Built-in LLM assistant recommends "a stable network"; offline ASR not confirmed.
+- **Genie Sim** v3.6.0: `geniesim3` is marked E.O.L. (default now `geniesim4`, Isaac Sim 6.2). RT scene `scene_pnp_g2_op.yaml` configures `/genie_sim/head_front_camera_rgb` + `_depth` (640x400, 10 Hz) via `scenes/GDK/demo.usda` (not in repo, from assets) — contradicts the observed "no camera topics"; to investigate in phase 3. Benchmark: camera publishing exists in `app/ros_publisher/camera.py` (OmniGraph `ROS2CameraHelper`, namespace `genie_sim`) gated by `app.enable_ros` (false in g2op configs); preview PNGs are written in `corobotpolicy.py`. Head camera prim `/genie/head_link3/head_front_Camera`. Extra scene objects are rigid USD props; **no confirmed support for human characters** — we reference USDs ourselves. No audio/ASR/TTS simulation.
+- **Isaac Sim 5.1 people**: assets under `Isaac/People/Characters`; `omni.anim.people` announced as deprecated; material recoloring **not documented** (USD material rebinding expected to work, unverified).
+- **LinkSoul AgentSDK** (github.com/AgibotTech/agibot_agentsdk_sample_code): cloud-only (`wss://open.agibot.com/...`), needs App ID/Key/Secret, region must match, documented to run on a PC (not confirmed on robot), G2 support not confirmed. Detailed guide to be moved to `docs/LINKSOUL.md` (draft exists in session scratchpad).
+
+## 3. Implementation plan
+
+Each phase ends with a stop: results + timings in this report, wait for OK.
+
+**Phase 1 — Core + images/webcam (laptop, Windows)**
+1. Scaffold `g2-shirt-color/`: `pyproject.toml`, pinned `requirements.txt`, `.gitignore` (models, `data/eval/`, outputs), `configs/default.yaml`, root pointer README, README with AGPL-3.0 note.
+2. `scripts/download_models.py`: downloads `yolov8n-pose.pt` / `yolov8s-pose.pt` once, verifies pinned SHA-256; runtime loads only local files.
+3. TDD core (no ROS/Isaac/robot imports):
+   - `torso.py`: keypoint → shrunken quadrilateral; fallbacks (hips missing → box bottom / fixed ratio; shoulders missing → reason "no torso visible").
+   - `color.py`: white balance, skin/shadow masks, HSV naming with configurable bins, dark/light prefix, dominant share, second color, pattern rule, confidence → "not sure".
+   - `select.py`: closest-facing person choice.
+   - `smoothing.py`: per-track majority vote; burst voting.
+   - `sentence.py`: result + optional name → sentence (normal / pattern / not sure / step closer).
+   - `pipeline.py`: `ShirtColorYOLO(cfg)(frame, depth=None, name=None) -> Result`; depth cut-off; per-stage timings.
+   - `annotate.py`: box, keypoints, torso polygon, label, swatch.
+   - pytest with synthetic images (solid, stripes, gray/white/black, dark lighting, warm cast).
+4. Adapters `run_images.py` (→ annotated images + results.json/CSV) and `run_webcam.py` (overlay, FPS, timings, typed "my name is X" trigger).
+5. `eval_accuracy.py` + run on your labeled photos (when provided).
+6. `docs/SETUP_LAPTOP.md` (Windows part).
+
+**Phase 2 — ROS 2 node (laptop, WSL2 Jazzy)**
+- `ros2_node.py`: params for image/depth topics; publishes JSON (`std_msgs/String`) + annotated image; continuous mode + on-demand via `/shirt_color/utterance` (String) and a trigger service; sentence topic.
+- `replay_publisher.py` for tests; WSL2 part of `SETUP_LAPTOP.md`.
+
+**Phase 3 — Isaac Sim (lab VM, geniesim3)**
+- Investigate the head-camera stream: RT scene camera config vs benchmark `app.enable_ros`; pick simplest working path, document what is confirmed.
+- Place 2–3 characters at 1/2/3 m with recolored shirts (2-day time-box) → else billboard fallback.
+- `sim/run_sim.sh` (host vs container commands marked), saves annotated frames; `docs/ISAAC_SIM.md`. AgiBot code untouched.
+
+**Phase 4 — Real robot**
+- `robot/check_robot.py` (read-only): board, OS, Python, torch/CUDA/Ultralytics, disk, RAM, GDK import, camera frame, `help(Interaction)` dump, speech diagnostic (`get_func_status`, audio switch, volume, `play_audio`, `play_tts`).
+- `g2_adapter.py` (GDK camera), `g2_dialogue.py` (call mode + ASR → trigger → TTS, text-only fallback), browser page on port 5001.
+- Jetson → CUDA (optional TensorRT export); CPU/ONNX path documented if board differs.
+- Separate venv + offline wheelhouse install script + systemd user service; grasp demo untouched. `docs/ROBOT_DEPLOY.md`, `docs/LINKSOUL.md`.
+
+## 4. Open items / risks (non-blocking)
+
+- Board identity unconfirmed (Thor likely).
+- Robot speech has never worked; GDK ASR semantics undocumented; built-in assistant may answer in parallel.
+- Light scene camera topics: config says yes, observation says no.
+- Isaac Sim character recoloring and YOLO-pose keypoint quality on synthetic humans unverified.
+- `geniesim3` is end-of-life.
+- LinkSoul: G2 support, region and on-robot execution unconfirmed.
+- Labeled photo set still to be provided.
+
+## 5. Phase 1 results (2026-11-29)
+
+### What was built
+| File | Purpose |
+|---|---|
+| `g2_shirt_color/pipeline.py` | `ShirtColorYOLO(cfg)(frame, depth=None, name=None, track=False)`, `analyze_burst(frames, name=)`, depth cut-off, per-stage timings, offline enforcement |
+| `g2_shirt_color/torso.py` | Shoulder/hip quadrilateral, bilinear shrink (18 % sides, 12 % top, 8 % bottom), hips-missing fallback (1.4 × shoulder width, capped by box), skip reasons |
+| `g2_shirt_color/color.py` | Per-pixel HSV naming (13 names), brown/beige/pink rules, dark/light prefix from medians, pattern rule (< 35 %), "sure" (≥ 50 % and ≥ 150 px), gray-world white balance from background pixels, optional skin/shadow masks |
+| `g2_shirt_color/selection.py`, `smoothing.py`, `dialogue.py`, `annotate.py`, `config.py` | Target choice, track/burst voting, name parsing + sentence, overlay, YAML config |
+| `configs/default.yaml` | All thresholds and hue borders |
+| `run_images.py`, `run_webcam.py`, `eval_accuracy.py`, `scripts/download_models.py` | Adapters a/b, accuracy test, pinned-hash download |
+| `tests/` (47 tests) | Synthetic solid colors, prefixes, dark lighting, stripes, 3-color pattern, warm-light white balance, torso geometry/fallbacks, selection, smoothing, sentences, pipeline without model, model smoke test |
+| `README.md`, `docs/SETUP_LAPTOP.md`, `docs/LINKSOUL.md`, root `README.md` pointer | Docs |
+
+### Environment (laptop)
+Windows 11, RTX 4060 Laptop (8 GB, driver 617.42). Only Python 3.14 was installed, so a uv-managed
+**Python 3.12.15** venv was created (`g2-shirt-color/.venv`, git-ignored). torch 2.14.0+cu130 (CUDA OK),
+ultralytics 8.4.145, opencv-python 5.0.0.93, numpy 2.5.3, lap 0.5.14. Full freeze: `requirements-lock-win.txt`.
+Model hashes pinned from the files downloaded on 2026-11-29 from `ultralytics/assets` release `v8.4.0`
+(trust-on-first-download; no official published hash was found).
+
+### Validation
+- `pytest`: **47 passed** (incl. model smoke test on Ultralytics' `bus.jpg`).
+- Sample images (Ultralytics `bus.jpg`, `zidane.jpg`), annotated output in `outputs/images_640/` (git-ignored):
+  - bus.jpg: person 1 (target) **beige** coat (51 %, second brown) ✔; person 3 **black** jacket (81 %) ✔;
+    person 2 at the image edge skipped "no torso visible" ✔.
+  - zidane.jpg: both men **black** (64 % / 70 %) — dark suits, plausible; second colors dark green / dark blue.
+  - Burst trigger (5 × bus.jpg, name "Anna"): votes {beige: 5} → "Hello Anna, nice to meet you! You have a nice beige shirt."
+  - Tracking: stable track ids, per-track votes accumulate.
+
+### Timings (RTX 4060, after warm-up)
+| Input | imgsz | YOLO | torso | color (incl. WB) | total |
+|---|---|---|---|---|---|
+| bus.jpg 810×1080, 3 persons | 640 | 8.5 ms | 0.1 ms | 2.4 ms | 11 ms |
+| zidane.jpg 1280×720, 2 persons | 640 | 15.4 ms | 0.1 ms | 5.0 ms | 21 ms |
+| webcam 1280×720 (60 frames, tracking) | 320 / 480 / 640 | 14.5 / 24.4 / 28.6 ms | – | – | 14.5 / 24.4 / 30.4 ms |
+| burst of 5 frames (bus.jpg) | 640 | – | – | – | 50 ms |
+
+The webcam loop ran at **~10 FPS because the camera delivers ~10 FPS** at 1280×720 (DirectShow);
+the pipeline itself would allow ~33 FPS at 640. The 2 s answer budget is easily met on the laptop.
+
+### Decisions made during implementation
+- Dominant-bin method only (no k-means): simpler, deterministic, fast; k-means can be added if accuracy needs it.
+- Skin and shadow masks are **off by default**: the skin mask removes beige/orange/pink shirts and the
+  shadow mask removes black shirts. White balance is **on** and takes its gains from pixels outside all
+  person boxes (falls back to the whole frame), clamped to ×1.4.
+- Ultralytics tracking auto-installed `lap` from the internet on first use. Fixed: `lap` is pinned in
+  `requirements.txt`, and the package forces `YOLO_OFFLINE` / no auto-install (also when ultralytics was imported first).
+- White-balance and masks are computed only on the torso bounding rectangle (total time 49 → 11 ms on bus.jpg).
+- The root `README.md` (was just the title) got a one-line table pointing to `g2-shirt-color/`.
+
+### Not done / not verified
+- **Interactive webcam UI** (window, typed trigger, keys) was not exercised by me — only headless timing
+  with the same camera. Please run `.venv\Scripts\python.exe run_webcam.py` and type `my name is <you>`.
+- In the headless webcam run, persons/frame was 0 at imgsz 320/480 and 0.85 at 640; probably nobody was in
+  front of the camera during the first runs, but smaller imgsz may also miss people at the frame edge — to recheck with you in front of the camera.
+- **Accuracy test**: `eval_accuracy.py` is ready but untested on real labeled data — waiting for your
+  photos + `labels.csv` in `g2-shirt-color/data/eval/`.
+- Colors of real fabrics under lab lighting are untested; thresholds may need tuning after the photo set.
+
+### Next (phase 2, after your OK)
+ROS 2 Jazzy node in WSL2 with replay publisher, utterance topic + trigger service, JSON/sentence/annotated topics.

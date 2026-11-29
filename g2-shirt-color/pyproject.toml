@@ -1,0 +1,21 @@
+[project]
+name = "g2-shirt-color"
+version = "0.1.0"
+description = "Upper-body clothing color of people seen by the AgiBot G2 (YOLO-pose + torso/color module)"
+requires-python = ">=3.10,<3.13"
+license = { text = "AGPL-3.0-only" }
+dependencies = ["ultralytics", "opencv-python", "numpy", "pyyaml"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["g2_shirt_color"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

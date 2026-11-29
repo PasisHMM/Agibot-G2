@@ -1,0 +1,67 @@
+# G2 Shirt Color - default configuration.
+# Every key is optional: missing keys fall back to g2_shirt_color/config.py DEFAULTS.
+# Hue values are in degrees (0-360); saturation (s) and value/brightness (v) are 0-255 (OpenCV HSV).
+
+model:
+  path: models/yolov8n-pose.pt   # or models/yolov8s-pose.pt (more accurate, slower)
+  imgsz: 640                     # 320 / 480 / 640
+  device: auto                   # auto | cpu | 0 (first CUDA GPU)
+  half: false                    # FP16 on CUDA
+
+detection:
+  person_conf: 0.5               # minimum person box confidence
+  kpt_conf: 0.5                  # minimum keypoint confidence (shoulders / hips)
+  max_persons: 10
+
+torso:
+  shrink_side: 0.18              # cut 18 % of the torso width from each side (arms, background)
+  shrink_top: 0.12               # cut 12 % of the torso height at the top (neck, collar)
+  shrink_bottom: 0.08            # cut 8 % at the bottom (belt, hands)
+  height_ratio: 1.4              # torso height = 1.4 x shoulder width when hips are missing
+  min_shoulder_px: 12            # smaller people are skipped ("person too small")
+
+filters:
+  white_balance: true            # gray-world correction, gains computed from background pixels
+  wb_max_gain: 1.4
+  skin_mask: false               # drop skin-colored pixels (off: also removes beige/orange shirts)
+  shadow_mask: false             # drop very dark pixels (off: also removes black shirts)
+  shadow_v: 30
+  min_pixels: 150                # fewer torso pixels -> "not sure"
+
+depth:
+  max_distance_m: 3.5            # ignore people farther away (only when a depth image is given)
+  scale: 0.001                   # depth units -> meters (G2 head depth is uint16 millimeters)
+
+color:
+  v_black: 60                    # v below -> black
+  s_achromatic: 40               # s below -> gray / white
+  v_white: 190                   # achromatic and v at or above -> white
+  hue_bins:                      # [name, start_deg, end_deg); start > end wraps around 0
+    - [red, 345, 12]
+    - [orange, 12, 38]
+    - [yellow, 38, 68]
+    - [green, 68, 160]
+    - [cyan, 160, 185]
+    - [blue, 185, 260]
+    - [purple, 260, 310]
+    - [pink, 310, 345]
+  brown: {h_min: 8, h_max: 45, v_max: 160}
+  beige: {h_min: 15, h_max: 55, s_max: 110, v_min: 150}
+  pink_from_red: {s_max: 150, v_min: 150}   # light / desaturated red -> pink
+  dark_v: 130                    # median v below -> "dark ..."
+  dark_v_override: {brown: 70}
+  light_v: 200                   # median v at or above and median s below light_s -> "light ..."
+  light_s: 150
+  no_prefix: [black, gray, white, beige]
+  no_light: [brown]
+  pattern_share: 0.35            # dominant color below this share -> "multicolor / pattern"
+  sure_share: 0.5                # below this share -> "not sure" wording
+
+selection:
+  facing_kpt_conf: 0.5           # nose + both eyes above this -> person faces the robot
+  tie_ratio: 0.1                 # sizes within 10 % -> prefer the person nearer the image center
+
+smoothing:
+  window: 10                     # majority vote over the last N results per tracked person
+  max_age: 30                    # forget a track after N frames without it
+  burst_frames: 5                # frames analyzed per on-demand trigger

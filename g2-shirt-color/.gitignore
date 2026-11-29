@@ -1,0 +1,10 @@
+﻿.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+models/*.pt
+models/*.onnx
+models/*.engine
+outputs/
+data/eval/
+*.egg-info/

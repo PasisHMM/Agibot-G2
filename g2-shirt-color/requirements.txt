@@ -1,0 +1,11 @@
+# Laptop (Windows / Linux x86_64), Python 3.10-3.12.
+# Install torch first from the PyTorch CUDA index (see docs/SETUP_LAPTOP.md):
+#   pip install torch==2.14.0 torchvision==0.29.0 --index-url https://download.pytorch.org/whl/cu130
+# Same ultralytics / opencv / numpy versions as the G2 grasp demo.
+ultralytics==8.4.145
+opencv-python==5.0.0.93
+numpy==2.5.3
+pyyaml==6.0.4
+lap==0.5.14          # needed by Ultralytics tracking (ByteTrack); pinned so it is never auto-installed
+pytest==9.2.0
+# Full resolved set used on the development laptop: requirements-lock-win.txt
