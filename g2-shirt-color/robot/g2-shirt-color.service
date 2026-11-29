@@ -1,0 +1,16 @@
+# systemd USER service (no root). robot/install.sh --service puts it into ~/.config/systemd/user/
+[Unit]
+Description=G2 Shirt Color (YOLO-pose + torso color, browser page on :5001)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=@HERE@
+ExecStart=/bin/bash @HERE@/robot/run_robot.sh
+Restart=on-failure
+RestartSec=5
+StandardOutput=append:@HERE@/outputs/robot/service.log
+StandardError=append:@HERE@/outputs/robot/service.log
+
+[Install]
+WantedBy=default.target

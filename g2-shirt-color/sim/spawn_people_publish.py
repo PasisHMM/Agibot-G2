@@ -1,0 +1,504 @@
+"""Isaac Sim scene for G2 Shirt Color: G2 robot + people with colored shirts + head camera -> ROS 2 / PNG.
+
+Standalone script (our own; no AgiBot code changed). Run with Isaac Sim's Python inside the Genie Sim
+container:  omni_python sim/spawn_people_publish.py [options]
+(geniesim3: omni_python = Isaac Sim 5.1; geniesim4: Isaac Sim 6.2)
+
+What it builds
+  * ground + lights (or --background USD), the G2 robot USD at /genie (gravity 0 so it does not sag)
+  * camera: the G2 head camera prim (--camera robot) or a virtual G2 head camera with the real
+    intrinsics (640x400, fx~304) at --cam-height looking --cam-pitch down (--camera virtual)
+  * people: Isaac Sim character USDs with recolored upper clothing (--people characters), or
+    photo billboards (--people billboard --billboard a.jpg,b.jpg) as the agreed fallback
+  * output: sensor_msgs/Image on /genie_sim/head_front_camera_rgb (+ depth with --depth) via the
+    isaacsim.ros2.bridge Replicator writer, and/or PNG frames (--save-every N) for offline analysis
+It also writes <out>/scene_inventory.json (materials / meshes of each character) to tune recoloring.
+
+Facts used (see docs/ISAAC_SIM.md): robot USD /geniesim_assets/robot/G2_omnipicker/robot_fix.usda,
+head camera prim /genie/head_link3/head_front_Camera (640x400), Kit token workaround from Genie Sim
+app_launcher.py, character paths from the Isaac Sim 5.1 asset docs. Unconfirmed points are handled by
+options and printed diagnostics instead of guesses.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import re
+import struct
+import sys
+import time
+import zlib
+
+DEFAULT_PEOPLE = [
+    # asset path(s) relative to <assets_root>/Isaac/People/Characters/, x, y, shirt RGB 0-1.
+    # Several candidates per person ("|"-separated): folder names differ between Isaac Sim 5.1 docs
+    # ("origial_" typo is NVIDIA's) and the 6.2 asset listing; the first one that loads is used.
+    ("original_male_adult_construction_03/male_adult_construction_03.usd|"
+     "origial_male_adult_construction_03/male_adult_construction_03.usd|"
+     "male_adult_construction_03/male_adult_construction_03.usd", 1.3, 0.25, (0.80, 0.05, 0.05)),   # red
+    ("female_adult_police_02/female_adult_police_02.usd|"
+     "original_female_adult_police_02/female_adult_police_02.usd", 2.1, -0.75, (0.05, 0.20, 0.75)),  # blue
+    ("original_male_adult_medical_01/male_adult_medical_01.usd|"
+     "origial_male_adult_medical_01/male_adult_medical_01.usd|"
+     "M_Medical_01/M_Medical_01.usd", 3.0, 0.80, (0.10, 0.60, 0.15)),                                  # green
+]
+S3_ROOTS = {"5.1": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1",
+            "6.2": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2"}
+
+
+def parse_args():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--headless", action="store_true")
+    ap.add_argument("--robot-usd", default="/geniesim_assets/robot/G2_omnipicker/robot_fix.usda")
+    ap.add_argument("--no-robot", action="store_true")
+    ap.add_argument("--background", default="", help="optional scene USD referenced at /World/Background")
+    ap.add_argument("--camera", default="virtual", choices=["virtual", "robot"],
+                    help="robot = G2 head camera prim (pose depends on the robot's joint state)")
+    ap.add_argument("--camera-path", default="/genie/head_link3/head_front_Camera")
+    ap.add_argument("--cam-height", type=float, default=1.45, help="virtual camera height [m]")
+    ap.add_argument("--cam-pitch", type=float, default=12.0, help="virtual camera pitch down [deg]")
+    ap.add_argument("--people", default="characters", choices=["characters", "billboard", "none"])
+    ap.add_argument("--people-json", default="", help="JSON list [[asset_rel, x, y, [r,g,b]], ...]")
+    ap.add_argument("--billboard", default="", help="comma-separated photos for --people billboard")
+    ap.add_argument("--assets-root", default="", help="Isaac assets root (default: Isaac setting / S3)")
+    ap.add_argument("--char-forward", default="auto", help="character facing axis: auto|+x|-x|+y|-y")
+    ap.add_argument("--recolor", default="solid", choices=["solid", "tint", "none"],
+                    help="solid = bind a new plain material to shirt meshes, tint = change diffuse_tint")
+    ap.add_argument("--shirt-regex", default=r"shirt|top|torso|jacket|coat|upper|vest|uniform|body|cloth|polo|sweater",
+                    help="matched against material and mesh names (case-insensitive)")
+    ap.add_argument("--exclude-regex", default=r"pant|trouser|short|leg|shoe|boot|hair|head|face|eye|skin|hand|glove|hat|helmet|belt|teeth|tongue|lash|brow",
+                    help="names that are never recolored")
+    ap.add_argument("--ros", dest="ros", action="store_true", default=True)
+    ap.add_argument("--no-ros", dest="ros", action="store_false")
+    ap.add_argument("--topic", default="head_front_camera_rgb")
+    ap.add_argument("--namespace", default="genie_sim")
+    ap.add_argument("--depth", action="store_true", help="also publish <namespace>/head_front_camera_depth")
+    ap.add_argument("--save-every", type=int, default=0, help="save a PNG every N rendered frames (0 = off)")
+    ap.add_argument("--frames", type=int, default=0, help="stop after N frames (0 = run until closed)")
+    ap.add_argument("--warmup", type=int, default=60, help="frames rendered before saving starts")
+    ap.add_argument("--out", default="outputs/sim")
+    ap.add_argument("--kit-dir", default="", help="writable Kit token dir (geniesim3 needs /workspace/.kit)")
+    ap.add_argument("--list-characters", action="store_true", help="print available character USDs and exit")
+    return ap.parse_known_args()[0]
+
+
+ARGS = parse_args()
+os.makedirs(ARGS.out, exist_ok=True)
+
+# ---------------------------------------------------------------------------------------------- app
+from isaacsim import SimulationApp  # noqa: E402
+
+extra = []
+kit_dir = ARGS.kit_dir or ("/workspace/.kit" if os.path.isdir("/workspace") and os.access("/workspace", os.W_OK) else "")
+if kit_dir:
+    for tok, sub in [("data", "data"), ("cache", "cache"), ("logs", "logs"), ("documents", "documents"),
+                     ("omni_data", "data"), ("omni_cache", "cache"), ("omni_logs", "logs")]:
+        os.makedirs(f"{kit_dir}/{sub}", exist_ok=True)
+        extra.append(f"--/app/tokens/{tok}={kit_dir}/{sub}")
+    docs = os.path.join(os.path.dirname(kit_dir), "Documents")
+    os.makedirs(f"{docs}/Kit/shared", exist_ok=True)
+    extra += [f"--/app/tokens/omni_documents={docs}", f"--/app/tokens/shared_documents={docs}/Kit/shared"]
+if ARGS.assets_root:
+    extra.append(f"--/persistent/isaac/asset_root/default={ARGS.assets_root}")
+
+app = SimulationApp({"headless": ARGS.headless, "width": 1280, "height": 720,
+                     "renderer": "RaytracedLighting", "extra_args": extra})
+
+import carb  # noqa: E402
+import numpy as np  # noqa: E402
+import omni.kit.app  # noqa: E402
+import omni.timeline  # noqa: E402
+import omni.usd  # noqa: E402
+from pxr import Gf, Sdf, Usd, UsdGeom, UsdLux, UsdPhysics, UsdShade  # noqa: E402
+
+KIT_VERSION = omni.kit.app.get_app().get_build_version()
+ext_mgr = omni.kit.app.get_app().get_extension_manager()
+LOG: dict = {"kit": KIT_VERSION, "steps": []}
+
+
+def log(msg: str) -> None:
+    print(f"[g2sc-sim] {msg}", flush=True)
+    LOG["steps"].append(msg)
+
+
+def assets_root() -> str:
+    if ARGS.assets_root:
+        return ARGS.assets_root.rstrip("/")
+    for mod, fn in [("isaacsim.storage.native", "get_assets_root_path"),
+                    ("isaacsim.core.utils.nucleus", "get_assets_root_path"),
+                    ("omni.isaac.core.utils.nucleus", "get_assets_root_path")]:
+        try:
+            m = __import__(mod, fromlist=[fn])
+            root = getattr(m, fn)()
+            if root:
+                return root.rstrip("/")
+        except Exception:
+            continue
+    s = carb.settings.get_settings().get("/persistent/isaac/asset_root/default")
+    if s:
+        return s.rstrip("/")
+    ver = "6.2" if str(KIT_VERSION).startswith(("107", "108", "109", "110")) else "5.1"
+    return S3_ROOTS[ver]
+
+
+def list_characters(root: str) -> list[str]:
+    import omni.client
+    base = f"{root}/Isaac/People/Characters"
+    found = []
+    res, entries = omni.client.list(base)
+    for e in entries if res == omni.client.Result.OK else []:
+        res2, sub = omni.client.list(f"{base}/{e.relative_path}")
+        for s in sub if res2 == omni.client.Result.OK else []:
+            if s.relative_path.endswith((".usd", ".usda", ".usdc")):
+                found.append(f"{e.relative_path}/{s.relative_path}")
+    log(f"listing {base}: {res}, {len(found)} character USDs")
+    return found
+
+
+# ---------------------------------------------------------------------------------------------- helpers
+def write_png(path: str, rgb: np.ndarray) -> None:
+    """Minimal PNG writer (no PIL / OpenCV needed inside Isaac's Python)."""
+    h, w = rgb.shape[:2]
+    raw = b"".join(b"\x00" + rgb[y].tobytes() for y in range(h))
+
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+    data = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
+    with open(path, "wb") as fh:
+        fh.write(data)
+
+
+def make_preview_material(stage, path: str, rgb, texture: str | None = None):
+    mat = UsdShade.Material.Define(stage, path)
+    sh = UsdShade.Shader.Define(stage, path + "/Shader")
+    sh.CreateIdAttr("UsdPreviewSurface")
+    sh.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(0.8)
+    sh.CreateInput("metallic", Sdf.ValueTypeNames.Float).Set(0.0)
+    if texture:
+        st = UsdShade.Shader.Define(stage, path + "/stReader")
+        st.CreateIdAttr("UsdPrimvarReader_float2")
+        st.CreateInput("varname", Sdf.ValueTypeNames.Token).Set("st")
+        tex = UsdShade.Shader.Define(stage, path + "/Tex")
+        tex.CreateIdAttr("UsdUVTexture")
+        tex.CreateInput("file", Sdf.ValueTypeNames.Asset).Set(texture)
+        tex.CreateInput("st", Sdf.ValueTypeNames.Float2).ConnectToSource(st.ConnectableAPI(), "result")
+        tex.CreateOutput("rgb", Sdf.ValueTypeNames.Float3)
+        sh.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).ConnectToSource(tex.ConnectableAPI(), "rgb")
+    else:
+        sh.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(*rgb))
+    mat.CreateSurfaceOutput().ConnectToSource(sh.ConnectableAPI(), "surface")
+    return mat
+
+
+def set_pose(prim, x, y, z=0.0, yaw_deg=0.0, scale=None):
+    xf = UsdGeom.Xformable(prim)
+    xf.ClearXformOpOrder()
+    xf.AddTranslateOp().Set(Gf.Vec3d(x, y, z))
+    xf.AddRotateZOp().Set(float(yaw_deg))
+    if scale:
+        xf.AddScaleOp().Set(Gf.Vec3f(scale, scale, scale))
+
+
+def de_instance(root_prim):
+    """Make instanced sub-prims editable (needed to override materials inside references)."""
+    for _ in range(10):
+        changed = False
+        for p in Usd.PrimRange(root_prim):
+            if p.IsInstance():
+                p.SetInstanceable(False)
+                changed = True
+        if not changed:
+            return
+
+
+def world_bbox(stage, prim):
+    cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_, UsdGeom.Tokens.render])
+    return cache.ComputeWorldBound(prim).ComputeAlignedRange()
+
+
+# ---------------------------------------------------------------------------------------------- scene
+ctx = omni.usd.get_context()
+ctx.new_stage()
+for _ in range(5):
+    app.update()
+stage = ctx.get_stage()
+UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
+UsdGeom.SetStageMetersPerUnit(stage, 1.0)
+UsdGeom.Xform.Define(stage, "/World")
+ROOT = assets_root()
+log(f"kit {KIT_VERSION}, assets root {ROOT}")
+
+if ARGS.list_characters:
+    for c in list_characters(ROOT):
+        print(c)
+    app.close()
+    sys.exit(0)
+
+scene = UsdPhysics.Scene.Define(stage, "/physicsScene")
+scene.CreateGravityMagnitudeAttr(0.0)  # nothing should move or sag; we only render
+
+if ARGS.background:
+    bg = stage.DefinePrim("/World/Background", "Xform")
+    bg.GetReferences().AddReference(ARGS.background)
+    log(f"background {ARGS.background}")
+else:
+    ground = UsdGeom.Mesh.Define(stage, "/World/Ground")
+    s = 20.0
+    ground.CreatePointsAttr([(-s, -s, 0), (s, -s, 0), (s, s, 0), (-s, s, 0)])
+    ground.CreateFaceVertexCountsAttr([4])
+    ground.CreateFaceVertexIndicesAttr([0, 1, 2, 3])
+    UsdShade.MaterialBindingAPI.Apply(ground.GetPrim()).Bind(
+        make_preview_material(stage, "/World/Looks/Ground", (0.45, 0.45, 0.42)))
+    # a light back wall 6 m away so the background is not empty
+    wall = UsdGeom.Mesh.Define(stage, "/World/Wall")
+    wall.CreatePointsAttr([(6, -8, 0), (6, 8, 0), (6, 8, 4), (6, -8, 4)])
+    wall.CreateFaceVertexCountsAttr([4])
+    wall.CreateFaceVertexIndicesAttr([0, 1, 2, 3])
+    UsdShade.MaterialBindingAPI.Apply(wall.GetPrim()).Bind(
+        make_preview_material(stage, "/World/Looks/Wall", (0.75, 0.74, 0.70)))
+dome = UsdLux.DomeLight.Define(stage, "/World/DomeLight")
+dome.CreateIntensityAttr(900.0)
+sun = UsdLux.DistantLight.Define(stage, "/World/Sun")
+sun.CreateIntensityAttr(2500.0)
+sun.CreateAngleAttr(1.0)
+UsdGeom.Xformable(sun.GetPrim()).AddRotateXYZOp().Set(Gf.Vec3f(-40.0, 25.0, 0.0))
+
+if not ARGS.no_robot:
+    if os.path.exists(ARGS.robot_usd) or "://" in ARGS.robot_usd:
+        robot = stage.DefinePrim("/genie", "Xform")
+        robot.GetReferences().AddReference(ARGS.robot_usd)
+        log(f"robot {ARGS.robot_usd} at /genie")
+    else:
+        log(f"robot USD not found: {ARGS.robot_usd} (continuing without robot)")
+for _ in range(10):
+    app.update()
+
+# ---------------------------------------------------------------------------------------------- camera
+cam_path = None
+if ARGS.camera == "robot":
+    p = stage.GetPrimAtPath(ARGS.camera_path)
+    if p and p.IsValid() and p.IsA(UsdGeom.Camera):
+        cam_path = ARGS.camera_path
+    else:
+        cams = [q.GetPath().pathString for q in stage.Traverse()
+                if q.IsA(UsdGeom.Camera) and q.GetPath().pathString.startswith("/genie")]
+        log(f"camera prim {ARGS.camera_path} not found; cameras under /genie: {cams}")
+        head = [c for c in cams if "head" in c.lower()]
+        cam_path = head[0] if head else None
+    if cam_path:
+        m = UsdGeom.Xformable(stage.GetPrimAtPath(cam_path)).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+        t = m.ExtractTranslation()
+        fwd = m.TransformDir(Gf.Vec3d(0, 0, -1))
+        LOG["robot_camera"] = {"path": cam_path, "position": list(t), "forward": list(fwd)}
+        log(f"robot camera {cam_path} at {tuple(round(v, 3) for v in t)} looking {tuple(round(v, 3) for v in fwd)}")
+if cam_path is None:
+    if ARGS.camera == "robot":
+        log("falling back to the virtual G2 head camera")
+    cam_path = "/World/G2HeadCam"
+    cam = UsdGeom.Camera.Define(stage, cam_path)
+    p = math.radians(ARGS.cam_pitch)
+    f = Gf.Vec3d(math.cos(p), 0, -math.sin(p))         # forward
+    r = Gf.Vec3d(0, -1, 0)                             # right
+    u = Gf.Vec3d(math.sin(p), 0, math.cos(p))          # up
+    mat = Gf.Matrix4d(r[0], r[1], r[2], 0, u[0], u[1], u[2], 0, -f[0], -f[1], -f[2], 0,
+                      0.0, 0.0, ARGS.cam_height, 1)
+    UsdGeom.Xformable(cam.GetPrim()).AddTransformOp().Set(mat)
+    focal = 10.0  # G2 head RGB: 640x400, fx 304.3, fy 304.2 (grasp demo sensor files)
+    cam.CreateFocalLengthAttr(focal)
+    cam.CreateHorizontalApertureAttr(focal * 640 / 304.3)
+    cam.CreateVerticalApertureAttr(focal * 400 / 304.2)
+    cam.CreateClippingRangeAttr(Gf.Vec2f(0.05, 100.0))
+    LOG["virtual_camera"] = {"height": ARGS.cam_height, "pitch_down_deg": ARGS.cam_pitch}
+    log(f"virtual G2 head camera at z={ARGS.cam_height} m, pitch {ARGS.cam_pitch} deg down, 640x400")
+
+cam_world = UsdGeom.Xformable(stage.GetPrimAtPath(cam_path)).ComputeLocalToWorldTransform(
+    Usd.TimeCode.Default()).ExtractTranslation()
+
+# ---------------------------------------------------------------------------------------------- people
+FORWARD_YAW = {"+x": 0.0, "+y": 90.0, "-x": 180.0, "-y": -90.0}
+
+
+def yaw_to_face(x, y, forward_axis):
+    """Yaw so that the asset's forward axis points from (x, y) towards the camera."""
+    want = math.degrees(math.atan2(cam_world[1] - y, cam_world[0] - x))
+    return want - FORWARD_YAW[forward_axis]
+
+
+def guess_forward(prim) -> str:
+    """Facing axis of the character asset. Not documented for 5.1; measured on 6.2 (see ISAAC_SIM.md).
+    If people show their back in the saved PNGs, pass --char-forward with another axis."""
+    return CHAR_FORWARD_DEFAULT
+
+
+CHAR_FORWARD_DEFAULT = "+x"
+
+
+inventory = {}
+if ARGS.people == "characters":
+    people = DEFAULT_PEOPLE
+    if ARGS.people_json:
+        people = [tuple(p) for p in json.load(open(ARGS.people_json))]
+    shirt_re = re.compile(ARGS.shirt_regex, re.I)
+    excl_re = re.compile(ARGS.exclude_regex, re.I)
+    for i, (rels, x, y, rgb) in enumerate(people):
+        path = f"/World/Person{i}"
+        prim, url, rel = None, "", ""
+        for rel in rels.split("|"):
+            url = rel if "://" in rel or rel.startswith("/") else f"{ROOT}/Isaac/People/Characters/{rel}"
+            prim = stage.DefinePrim(path, "Xform")
+            prim.GetReferences().AddReference(url)
+            for _ in range(3):
+                app.update()
+            if prim.GetChildren():
+                break
+            stage.RemovePrim(path)
+            prim = None
+        if prim is None:
+            log(f"person {i}: could not load any of {rels} (no internet / wrong path? try --list-characters)")
+            continue
+        de_instance(prim)
+        rng = world_bbox(stage, prim)
+        height = rng.GetSize()[2] if not rng.IsEmpty() else 0
+        scale = None
+        if height > 10:      # authored in cm without unit correction
+            scale = 0.01
+        elif 0 < height < 0.5:
+            scale = 100.0
+        fwd = ARGS.char_forward if ARGS.char_forward != "auto" else guess_forward(prim)
+        set_pose(prim, x, y, 0.0, yaw_to_face(x, y, fwd), scale)
+        mats, meshes, changed = [], [], []
+        for p in Usd.PrimRange(prim):
+            name = p.GetPath().pathString
+            if p.IsA(UsdShade.Material):
+                mats.append(name)
+            elif p.IsA(UsdGeom.Mesh):
+                bound = UsdShade.MaterialBindingAPI(p).ComputeBoundMaterial()[0]
+                meshes.append({"mesh": name, "material": bound.GetPath().pathString if bound else ""})
+        if ARGS.recolor != "none":
+            solid = make_preview_material(stage, f"/World/Looks/Shirt{i}", rgb)
+            for m in meshes:
+                key = m["mesh"].split("/")[-1] + " " + m["material"].split("/")[-1]
+                if shirt_re.search(key) and not excl_re.search(key):
+                    if ARGS.recolor == "solid":
+                        mp = stage.GetPrimAtPath(m["mesh"])
+                        UsdShade.MaterialBindingAPI.Apply(mp).Bind(
+                            solid, UsdShade.Tokens.strongerThanDescendants)
+                        changed.append(m["mesh"])
+                    elif m["material"]:
+                        for sh in Usd.PrimRange(stage.GetPrimAtPath(m["material"])):
+                            if sh.IsA(UsdShade.Shader):
+                                s = UsdShade.Shader(sh)
+                                for inp in ("diffuse_tint", "diffuse_color_constant"):
+                                    s.CreateInput(inp, Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(*rgb))
+                        changed.append(m["material"])
+        inventory[path] = {"asset": url, "position": [x, y], "height_m_before_scale": round(height, 3),
+                           "scale": scale, "forward_axis": fwd, "shirt_rgb": list(rgb), "materials": mats,
+                           "meshes": meshes, "recolored": sorted(set(changed))}
+        log(f"person {i}: {rel.split('/')[-1]} at ({x}, {y}), height {height:.2f} m, "
+            f"recolored {len(set(changed))} of {len(meshes)} meshes")
+        if ARGS.recolor != "none" and not changed:
+            log(f"person {i}: NOTHING matched --shirt-regex; see scene_inventory.json for mesh/material names")
+elif ARGS.people == "billboard":
+    photos = [p for p in ARGS.billboard.split(",") if p]
+    spots = [(1.3, 0.25), (2.1, -0.75), (3.0, 0.8)]
+    for i, photo in enumerate(photos[:len(spots)]):
+        photo = os.path.abspath(photo)
+        try:
+            with open(photo, "rb") as fh:
+                head = fh.read(32)
+            if head[:8] == b"\x89PNG\r\n\x1a\n":
+                w_px, h_px = struct.unpack(">II", head[16:24])
+            else:
+                w_px, h_px = 3, 4  # unknown (JPEG): assume portrait 3:4
+        except OSError:
+            log(f"billboard photo not found: {photo}")
+            continue
+        h_m = 1.8
+        w_m = h_m * w_px / h_px
+        x, y = spots[i]
+        bb = UsdGeom.Mesh.Define(stage, f"/World/Billboard{i}")
+        bb.CreatePointsAttr([(0, -w_m / 2, 0), (0, w_m / 2, 0), (0, w_m / 2, h_m), (0, -w_m / 2, h_m)])
+        bb.CreateFaceVertexCountsAttr([4])
+        bb.CreateFaceVertexIndicesAttr([0, 1, 2, 3])
+        bb.CreateDoubleSidedAttr(True)
+        st = UsdGeom.PrimvarsAPI(bb).CreatePrimvar("st", Sdf.ValueTypeNames.TexCoord2fArray,
+                                                    UsdGeom.Tokens.faceVarying)
+        st.Set([(0, 0), (1, 0), (1, 1), (0, 1)])
+        UsdShade.MaterialBindingAPI.Apply(bb.GetPrim()).Bind(
+            make_preview_material(stage, f"/World/Looks/Billboard{i}", (1, 1, 1), texture=photo))
+        set_pose(bb.GetPrim(), x, y, 0.0, yaw_to_face(x, y, "+x"))
+        inventory[f"/World/Billboard{i}"] = {"photo": photo, "position": [x, y], "size_m": [w_m, h_m]}
+        log(f"billboard {i}: {os.path.basename(photo)} at ({x}, {y}), {w_m:.2f} x {h_m:.2f} m")
+
+LOG["people"] = inventory
+with open(os.path.join(ARGS.out, "scene_inventory.json"), "w") as fh:
+    json.dump(LOG, fh, indent=1, default=str)
+
+# ---------------------------------------------------------------------------------------------- outputs
+import omni.replicator.core as rep  # noqa: E402
+
+rp = rep.create.render_product(cam_path, (640, 400))
+rp_path = rp.path if hasattr(rp, "path") else str(rp)
+annot = None
+if ARGS.save_every:
+    annot = rep.AnnotatorRegistry.get_annotator("rgb")
+    annot.attach([rp_path])
+
+if ARGS.ros:
+    try:
+        ext_mgr.set_extension_enabled_immediate("isaacsim.ros2.bridge", True)
+        for _ in range(5):
+            app.update()
+        import omni.graph.core as og
+        import omni.syntheticdata
+        import omni.syntheticdata._syntheticdata as sd
+
+        def ros_writer(sensor, topic):
+            rv = omni.syntheticdata.SyntheticData.convert_sensor_type_to_rendervar(sensor)
+            w = rep.writers.get(rv + "ROS2PublishImage")
+            w.initialize(frameId="head_front_camera", nodeNamespace=ARGS.namespace, queueSize=1, topicName=topic)
+            w.attach([rp_path])
+            try:
+                gate = omni.syntheticdata.SyntheticData._get_node_path(rv + "IsaacSimulationGate", rp_path)
+                og.Controller.attribute(gate + ".inputs:step").set(2)  # ~30 Hz at 60 render fps
+            except Exception as e:
+                log(f"gate step not set ({e!r}); publishing every frame")
+            log(f"ROS 2: publishing /{ARGS.namespace}/{topic} ({sensor})")
+
+        ros_writer(sd.SensorType.Rgb.name, ARGS.topic)
+        if ARGS.depth:
+            ros_writer(sd.SensorType.DistanceToImagePlane.name, "head_front_camera_depth")
+    except Exception as e:
+        log(f"ROS 2 publishing FAILED: {e!r}. Use --no-ros --save-every N and run_images.py instead.")
+
+timeline = omni.timeline.get_timeline_interface()
+timeline.play()
+log(f"running (frames={ARGS.frames or 'until closed'}, save_every={ARGS.save_every}, out={ARGS.out})")
+
+n, saved, t0 = 0, 0, time.time()
+try:
+    while app.is_running():
+        app.update()
+        n += 1
+        if annot is not None and n > ARGS.warmup and n % ARGS.save_every == 0:
+            data = annot.get_data()
+            img = np.asarray(data["data"] if isinstance(data, dict) else data)
+            if img.size and img.ndim == 3:
+                write_png(os.path.join(ARGS.out, f"sim_{n:06d}.png"), np.ascontiguousarray(img[..., :3]))
+                saved += 1
+            else:
+                log(f"frame {n}: empty annotator buffer (Kit token / renderer problem?)")
+        if n % 300 == 0:
+            log(f"{n} frames, {n / (time.time() - t0):.1f} fps, {saved} PNGs saved")
+        if ARGS.frames and n >= ARGS.frames:
+            break
+except KeyboardInterrupt:
+    pass
+log(f"done: {n} frames, {saved} PNGs in {ARGS.out}")
+with open(os.path.join(ARGS.out, "scene_inventory.json"), "w") as fh:
+    json.dump(LOG, fh, indent=1, default=str)
+timeline.stop()
+app.close()

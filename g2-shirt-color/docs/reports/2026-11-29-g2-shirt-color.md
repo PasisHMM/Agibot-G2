@@ -1,6 +1,8 @@
 # G2 Shirt Color — decisions and implementation plan
 
-Status: **Phase 2 done — waiting for your OK before phase 3 (Isaac Sim on the lab VM).** Phase 1: section 5, phase 2: section 6.
+Status: **All four phases are implemented.** Phases 1–2 are tested on the laptop. Phases 3 (Isaac Sim)
+and 4 (robot) are partly tested and need the lab computer and the real G2.
+Sections: phase 1 → 5, phase 2 → 6, phases 3–4 → 7, **what you need to do next → 8**.
 
 ## 1. Decisions (grill-me interview, 2026-11-29)
 
@@ -196,3 +198,95 @@ A trigger answer takes about 0.5 s to collect 5 frames at 10 Hz plus about 0.13 
 3. Write `sim/run_sim.sh` and `docs/ISAAC_SIM.md`.
 
 Facts needed from the lab VM: OS, Docker and NVIDIA versions, and the exact `geniesim3` start commands your team uses.
+
+## 7. Phases 3 and 4 (2026-11-29)
+
+**Change of plan.** There is no lab VM. Isaac Sim runs on the **lab computer**, and you will try the
+full version there. Phases 3 and 4 were therefore finished in one go, without the stop after each
+phase, and handed over as scripts you run yourself.
+
+### Phase 3: Isaac Sim (`sim/`, `docs/ISAAC_SIM.md`)
+
+| File | Purpose |
+|---|---|
+| `sim/spawn_people_publish.py` | Standalone Isaac Sim script, run with `omni_python`. Builds the ground, a wall and lights. Adds the G2 robot USD (gravity 0) and a virtual G2 head camera (640x400, fx 304, 1.45 m high, pitched 12° down), or uses the robot's head camera prim. Places 3 characters at 1.3, 2.1 and 3.0 m with red, blue and green upper clothing (photo billboards as fallback). Publishes `/genie_sim/head_front_camera_rgb` (optionally depth) via the `isaacsim.ros2.bridge` Replicator writer, and/or saves PNGs. Writes `scene_inventory.json`. |
+| `sim/in_container.sh` | Runs inside the Genie Sim container: creates our venv `.venv-sim` once, starts the scene, waits for the topic, runs `ros2_node.py`, sends the utterance and saves the results. |
+| `sim/run_sim.sh` | Runs on the host: copies our folder to `<genie_sim>/g2sc` (a new folder; AgiBot's files are not touched) and starts `in_container.sh` with `docker exec` as your user. |
+
+**Decision: our own standalone script.**
+
+- The Genie Sim benchmark has no hook to add people. `preview` exits after one PNG, and its scenes are tabletop scenes.
+- The RT engine renders with OVRtx, and nothing in the repo uses its `characters:` field.
+
+Details and sources are in `docs/ISAAC_SIM.md`.
+
+**Tested on the laptop** in the `geniesim4` image (Isaac Sim 6.2, Kit 110.4), started directly with `docker run`:
+
+- The scene builds: robot USD, virtual camera, and 3 characters loaded from NVIDIA's S3 asset server. The characters are 1.84–1.94 m tall, so no unit correction was needed.
+- `--list-characters` lists 22 character USDs on the 6.2 asset server. Their folder names differ from the 5.1 docs, so each person now has both 5.1 and 6.2 candidate paths.
+- Recoloring hits exactly the upper-body garments: shirt, vests and reflective strips, lab coat, scrubs shirt. It never touches trousers, shoes, hats, skin or accessories (table in `ISAAC_SIM.md`).
+
+**Not tested:**
+
+- **Rendering.** Docker on WSL2 has no Vulkan: `ERROR_INCOMPATIBLE_DRIVER`, also with `NVIDIA_DRIVER_CAPABILITIES=all`. Isaac Sim rendered 0 frames on the laptop. So these are also untested:
+  - PNG saving
+  - the ROS 2 publisher and the topic rate
+  - the node running on simulated images
+  - **whether YOLO-pose detects these characters**
+- The facing direction of the characters (`--char-forward`, default `+x`).
+- Whether the characters stand or show a T-pose.
+- The Isaac Sim **5.1** API path that `geniesim3` uses.
+- `run_sim.sh` and `in_container.sh` end to end. Only their shell syntax was checked.
+
+### Phase 4: real robot (`g2_app.py`, `g2_adapter.py`, `webview.py`, `robot/`, `docs/ROBOT_DEPLOY.md`)
+
+| File | Purpose |
+|---|---|
+| `g2_adapter.py` | `G2Session`, `G2Camera` and `G2Voice` on top of `agibot_gdk`. Camera: head color (JPEG or raw) and depth (mm to m), as in the grasp demo. Voice: English, `play_tts`, and call mode with `get_asr_text` polling and de-duplication. |
+| `g2_app.py` | Standalone app. Sources: g2, webcam, video or image folder; continuous or on-demand mode. Triggers: robot speech recognition (a name is required), the browser page, or the terminal. Each trigger runs a 5-frame burst and then speaks (`gdk`) or prints (`print`) the sentence. Writes `results.jsonl` and annotated trigger images, with a cooldown between triggers. |
+| `webview.py` | Browser page on port 5001, standard library only: MJPEG stream, last sentence and JSON, a text box and a Trigger button. |
+| `robot/check_robot.py` | Read-only check, standard library only. Reports: board guess (Jetson/Thor vs Huixi), OS, Python, torch/CUDA/TensorRT/ONNX Runtime/Ultralytics/lap (system Python and the grasp demo venv), disk, RAM, ports 5000/5001, internet, GDK import, one head color and depth frame (saved), and the Interaction methods with their docstrings. `--speech` also turns audio on, sets volume 70 and speaks once. |
+| `robot/install.sh` | Offline, no sudo, never touches the grasp demo or `~/app`. Variant A reuses the grasp demo venv read-only. Variant B builds our own venv from the grasp demo wheelhouse plus `robot/wheelhouse`. Runs a self-test. `--service` installs the systemd user service (not enabled for autostart). |
+| `robot/run_robot.sh`, `robot.env.example`, `g2-shirt-color.service` | Start script, its settings, and the service unit |
+| `robot/make_wheelhouse.sh`, `robot/make_bundle.py` | Download the aarch64 extras on the PC; build the bundle to copy with `scp` |
+| `robot/export_model.sh` | Optional TensorRT engine (Jetson) or ONNX (CPU / Basic board) |
+| `g2_shirt_color/pipeline.py` | Tracking falls back to plain detection if `lap` is missing (offline robot venv) |
+
+**Tested:**
+
+- `pytest`: **54 passed**, on Windows and in the Linux container. This includes `test_g2_adapter.py`, which uses a fake `agibot_gdk` (`tests/fake_gdk/`).
+- Laptop: `g2_app.py --source outputs/samples` with a browser POST to `/trigger` ("Hi Genie, my name is Anna") gives the right sentence on `/result`. `/stream` sends MJPEG (3.4 MB in 3 s), and the HTML page loads.
+- **Robot dry run** (`tests/robot_sim_test.sh`, Linux container with the fake GDK):
+  - The bundle builds and unpacks.
+  - `check_robot.py --speech` runs.
+  - `install.sh --use-grasp-venv` passes its self-test (YOLO 24.5 ms on CPU).
+  - `run_robot.sh` starts `g2_app.py --source g2`.
+  - A fake speech input ("my name is Anna") gives "Hello Anna, nice to meet you! You have a nice black shirt." and calls `play_tts`.
+  - A web trigger ("I am Jonas") gives the matching sentence.
+  - `/result` and `/stream` work, and `results.jsonl` has 2 lines.
+- `aarch64` / `cp312` wheels exist for `ultralytics==8.4.145`, `lap==0.5.14` and `pyyaml==6.0.4` (downloaded with `pip download --platform`).
+
+**Not tested (needs the real G2):**
+
+- how the real GDK behaves: frame encoding, speech recognition, speech output, call mode
+- the board type
+- CUDA or TensorRT on the robot
+- the systemd user service and linger
+- whether the built-in voice assistant answers at the same time
+- Wi-Fi access to port 5001
+
+**Dry-run quirk:** the fake depth is a constant 2 m, so every person is at the same distance. The selection then falls back to "nearest the image center" and picks the black jacket in bus.jpg. With real depth, the closest person wins.
+
+## 8. What you need to do next
+
+1. **Lab computer (simulation):** follow `docs/ISAAC_SIM.md`. Run `geniesim docker5.1 up --headless`, then `bash sim/run_sim.sh ~/genie_sim geniesim3 90`. Bring back:
+   - from `~/genie_sim/g2sc/outputs/`: `sim_run/sim.log`, `sim_run/node.log`, 2–3 `sim_frames/*.png` and 2–3 `sim_run/*_trigger.jpg`
+   - the Genie Sim `VERSION`
+
+   Watch for people seen from behind (fix with `--char-forward`), T-pose, black PNGs, and `ROS 2 publishing FAILED`.
+2. **Robot:** follow `docs/ROBOT_DEPLOY.md`, steps 1–3 first: bundle, `check_robot.py`, then `--speech`. Bring back `robot_check.md` and whether you heard the speech. Install (step 4) only after that.
+3. **Accuracy test:** photos plus `labels.csv` in `data/eval/`, then run `eval_accuracy.py`. Include G2 head-camera frames: `check_robot.py` saves one as `robot/head_color_test.jpg`, and the browser page can be used for more.
+4. **Webcam UI:** run `run_webcam.py` or `g2_app.py --source webcam` once yourself; I could not check the interactive window.
+5. **Push:** nothing has been pushed yet. Tell me when to push `main` to `PasisHMM/Agibot-G2`.
+
+Open questions (non-blocking): Genie Sim version on the lab computer (3.5.0 or 3.6.0); whether the lab computer has internet for the NVIDIA character assets; G2 board type; whether the robot can speak at all.

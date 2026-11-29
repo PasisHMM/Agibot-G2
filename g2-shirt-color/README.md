@@ -37,7 +37,9 @@ All thresholds are in [configs/default.yaml](configs/default.yaml).
 | `scripts/download_models.py` | One-time model download with pinned SHA-256 |
 | `tests/` | pytest: torso geometry, color logic (synthetic images), selection, smoothing, sentences, model smoke test |
 | `ros2_node.py`, `replay_publisher.py`, `ros_image.py`, `docker/` | ROS 2 Jazzy node (adapter c), image replay, Image<->NumPy without cv_bridge, Docker image + end-to-end demo script |
-| `docs/` | `SETUP_LAPTOP.md`, `LINKSOUL.md`, reports in `docs/reports/`. `ISAAC_SIM.md` and `ROBOT_DEPLOY.md` follow in phases 3-4 |
+| `sim/` | Isaac Sim scene (G2 + people with colored shirts + head camera -> ROS 2 / PNG) and lab-computer run scripts |
+| `g2_app.py`, `g2_adapter.py`, `webview.py`, `robot/` | Standalone robot app (adapter d: G2 camera + voice via `agibot_gdk`, browser page on :5001), robot check, offline install, systemd user service |
+| `docs/` | `SETUP_LAPTOP.md`, `ISAAC_SIM.md`, `ROBOT_DEPLOY.md`, `LINKSOUL.md`, reports in `docs/reports/` |
 
 ## Quick start (laptop)
 

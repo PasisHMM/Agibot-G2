@@ -44,6 +44,7 @@ class ShirtColorYOLO:
         self.device = None if str(m["device"]) == "auto" else m["device"]
         self.voter = TrackVoter(self.cfg["smoothing"]["window"], self.cfg["smoothing"]["max_age"])
         self.model = None
+        self.can_track = True
         if load_model:
             path = resolve_path(m["path"])
             if not path.is_file():
@@ -61,8 +62,15 @@ class ShirtColorYOLO:
                   verbose=False, max_det=d["max_persons"], classes=[0])
         if m["half"]:
             kw["half"] = True
-        res = (self.model.track(frame_bgr, persist=True, **kw) if track
-               else self.model.predict(frame_bgr, **kw))[0]
+        if track and self.can_track:
+            try:
+                res = self.model.track(frame_bgr, persist=True, **kw)[0]
+            except (ImportError, ModuleNotFoundError) as e:  # tracker needs `lap`; offline -> no auto-install
+                self.can_track = False
+                print(f"[g2_shirt_color] tracking disabled ({e}); continuing without smoothing")
+                res = self.model.predict(frame_bgr, **kw)[0]
+        else:
+            res = self.model.predict(frame_bgr, **kw)[0]
         if res.boxes is None or len(res.boxes) == 0:
             return []
         boxes = res.boxes.xyxy.cpu().numpy()
