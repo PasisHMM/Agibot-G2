@@ -287,6 +287,6 @@ Details and sources are in `docs/ISAAC_SIM.md`.
 2. **Robot:** follow `docs/ROBOT_DEPLOY.md`, steps 1–3 first: bundle, `check_robot.py`, then `--speech`. Bring back `robot_check.md` and whether you heard the speech. Install (step 4) only after that.
 3. **Accuracy test:** photos plus `labels.csv` in `data/eval/`, then run `eval_accuracy.py`. Include G2 head-camera frames: `check_robot.py` saves one as `robot/head_color_test.jpg`, and the browser page can be used for more.
 4. **Webcam UI:** run `run_webcam.py` or `g2_app.py --source webcam` once yourself; I could not check the interactive window.
-5. **Push:** nothing has been pushed yet. Tell me when to push `main` to `PasisHMM/Agibot-G2`.
+5. **Push:** done on 2026-11-29 at your request. `main` (`a977476..b454e40`) was pushed to https://github.com/PasisHMM/Agibot-G2; this report update was pushed after that.
 
 Open questions (non-blocking): Genie Sim version on the lab computer (3.5.0 or 3.6.0); whether the lab computer has internet for the NVIDIA character assets; G2 board type; whether the robot can speak at all.
