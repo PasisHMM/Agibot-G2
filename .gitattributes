@@ -3,3 +3,6 @@
 
 # shell scripts must keep LF line endings (they run inside Linux containers / on the robot)
 *.sh text eol=lf
+*.service text eol=lf
+*.env.example text eol=lf
+*.py text eol=lf
