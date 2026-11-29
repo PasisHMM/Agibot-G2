@@ -1,0 +1,24 @@
+# ROS 2 Jazzy + G2 Shirt Color (our own image; AgiBot images stay untouched).
+# Build (from g2-shirt-color/):  docker build -f docker/Dockerfile.ros -t g2sc-ros:jazzy .
+# GPU build:                      add  --build-arg TORCH_INDEX=https://download.pytorch.org/whl/cu130
+FROM ros:jazzy-ros-base
+
+ARG TORCH_INDEX=https://download.pytorch.org/whl/cpu
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        python3-venv python3-pip libgl1 libglib2.0-0 ros-jazzy-std-srvs ros-jazzy-rqt-image-view \
+    && rm -rf /var/lib/apt/lists/*
+
+# venv with system site-packages so rclpy from /opt/ros stays importable
+RUN python3 -m venv --system-site-packages /opt/g2sc
+COPY requirements.txt /tmp/requirements.txt
+RUN /opt/g2sc/bin/pip install --no-cache-dir torch==2.14.0 torchvision==0.29.0 --index-url ${TORCH_INDEX} \
+ && /opt/g2sc/bin/pip install --no-cache-dir -r /tmp/requirements.txt
+
+ENV PATH=/opt/g2sc/bin:$PATH \
+    PYTHONUNBUFFERED=1 \
+    YOLO_OFFLINE=1 \
+    YOLO_AUTOINSTALL=false \
+    YOLO_CONFIG_DIR=/tmp/Ultralytics
+WORKDIR /ws/g2-shirt-color
+# The repository folder is mounted at /ws/g2-shirt-color at runtime (code, configs, models).
+CMD ["bash"]

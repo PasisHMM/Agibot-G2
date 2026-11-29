@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# shell scripts must keep LF line endings (they run inside Linux containers / on the robot)
+*.sh text eol=lf

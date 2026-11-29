@@ -1,0 +1,7 @@
+.venv
+outputs
+data
+models/*.pt
+.pytest_cache
+**/__pycache__
+.git

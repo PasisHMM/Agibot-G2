@@ -1,6 +1,6 @@
 # G2 Shirt Color — decisions and implementation plan
 
-Status: **Phase 1 done — waiting for your OK before phase 2 (ROS 2 node).** See section 5.
+Status: **Phase 2 done — waiting for your OK before phase 3 (Isaac Sim on the lab VM).** Phase 1: section 5, phase 2: section 6.
 
 ## 1. Decisions (grill-me interview, 2026-11-29)
 
@@ -140,3 +140,59 @@ the pipeline itself would allow ~33 FPS at 640. The 2 s answer budget is easily 
 
 ### Next (phase 2, after your OK)
 ROS 2 Jazzy node in WSL2 with replay publisher, utterance topic + trigger service, JSON/sentence/annotated topics.
+
+## 6. Phase 2 results (2026-11-29)
+
+### What was built
+| File | Purpose |
+|---|---|
+| `ros2_node.py` | ROS 2 Jazzy node. Subscribes to an image topic (default `/genie_sim/head_front_camera_rgb`) and an optional depth topic. Publishes `/shirt_color/result` (JSON), `/shirt_color/sentence` and `/shirt_color/annotated`. Triggers come from `/shirt_color/utterance` (name parsed; utterances without a name are ignored) and the `/shirt_color/trigger` service (`std_srvs/Trigger`, sentence returned in the response). Modes: `continuous` / `on_demand`, `every_k`, `save_dir`. A single worker thread handles the latest frame, so frames never queue up. The model is warmed up at start. |
+| `ros_image.py` | `sensor_msgs/Image` ↔ NumPy without `cv_bridge`. apt `cv_bridge` is built against NumPy 1.x, while we use NumPy 2.5.3. Handles row padding, big-endian, rgb8/bgr8/rgba8/bgra8/mono8, and 16UC1/32FC1 depth. |
+| `replay_publisher.py` | Publishes an image folder, video or camera as rgb8 at a fixed rate, letterboxed to 640x400 like the G2, with optional constant fake depth. Stands in for the robot or simulator camera. |
+| `docker/Dockerfile.ros` | Our image `g2sc-ros:jazzy`: `ros:jazzy-ros-base` + venv (`--system-site-packages`) with CPU torch 2.14.0, ultralytics 8.4.145, NumPy 2.5.3, `rqt_image_view`. 3.6 GB. The repo is mounted at runtime. |
+| `docker/ros_demo.sh` | Automatic end-to-end test: replay → node → topic rate, utterance, service, JSON, saved files |
+| `tests/test_ros_image.py` | 5 conversion tests (run without ROS) |
+| `.dockerignore`, root `.gitattributes` (`*.sh eol=lf`), `docs/SETUP_LAPTOP.md` phase-2 section, README table | |
+
+### Why Docker instead of WSL2 directly
+WSL has only **Ubuntu 26.04**, and ROS 2 Jazzy packages exist only for Ubuntu 24.04. No ROS was installed in
+WSL. The laptop runs Genie Sim through `geniesim docker6.2`, i.e. the **`geniesim4`** image (Isaac Sim 6.2),
+not `geniesim3`. A small dedicated ROS image keeps AgiBot's images untouched and can run next to the
+Genie Sim container on the lab VM (host network, same `ROS_DOMAIN_ID`).
+
+### Validation
+- `pytest`: **52 passed** on Windows and **52 passed** inside the container.
+- End-to-end in the container, using the two sample images replayed at 10 Hz as 640x400 rgb8 plus a 2 m fake depth image:
+  - **continuous**: `/shirt_color/result` at **~8 Hz** average. Utterance "Hi Genie, hello, my name is Anna" → "Hello Anna, nice to meet you! You have a nice black shirt." (votes black 5/5). Service → `success=True`, "Hello! You have a nice black shirt."
+  - **on_demand**: no continuous output. Utterance and service both answer in the same way.
+  - The JSON contains `distance_m: 2.0` from the depth topic. Annotated trigger frames and JSON were saved to `outputs/ros_demo/`.
+  - With 2 images alternating, the burst always picked the zidane frames' black suits; the voting itself works as intended.
+- `rqt_image_view` started from the WSL shell with the WSLg X socket and ran without a display error. Whether its window appeared has not been checked.
+
+### Timings (CPU in Docker on the laptop, 640x400 input, imgsz 640)
+| Stage | Time |
+|---|---|
+| YOLO-pose (CPU) | 22 ms |
+| torso | 0.2 ms |
+| color incl. white balance | 10 ms |
+| single frame total | ~35 ms |
+| burst of 5 frames (trigger) | 118–134 ms (first trigger before the warm-up fix: 1051 ms) |
+
+A trigger answer takes about 0.5 s to collect 5 frames at 10 Hz plus about 0.13 s of processing. That is well inside the 2 s budget, even on CPU.
+
+### Issues fixed during phase 2
+- `timeout` sends SIGTERM, which `ros2 topic hz` ignores when no messages arrive, so the on_demand demo hung for 10 min. Fixed with `timeout -s INT -k 3`.
+- The first trigger took 1 s because of the YOLO warm-up. The node now warms up at start.
+
+### Not done / not verified
+- CUDA inside the container (the `TORCH_INDEX` build arg and `--gpus all`) was not tested; CPU is fast enough.
+- Live webcam into the container was not tested, because the Windows webcam is not available in Docker Desktop. Recorded video files are replayed instead.
+- Two separate containers talking over DDS on Docker Desktop's bridge network were not tested. Everything ran inside one container.
+- Whether the rqt window is visible has not been confirmed.
+
+### Next (phase 3, after your OK, on the lab VM)
+1. Check whether the `geniesim3` scene publishes the head camera, from the RT scene config or the benchmark `app.enable_ros`.
+2. Place human characters with recolored shirts at 1, 2 and 3 m (time-box: 2 days), with the billboard as fallback.
+3. Write `sim/run_sim.sh` and `docs/ISAAC_SIM.md`.
+
+Facts needed from the lab VM: OS, Docker and NVIDIA versions, and the exact `geniesim3` start commands your team uses.

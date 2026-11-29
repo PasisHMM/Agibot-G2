@@ -36,6 +36,7 @@ All thresholds are in [configs/default.yaml](configs/default.yaml).
 | `eval_accuracy.py` | Accuracy test on labeled photos (`data/eval/labels.csv`) |
 | `scripts/download_models.py` | One-time model download with pinned SHA-256 |
 | `tests/` | pytest: torso geometry, color logic (synthetic images), selection, smoothing, sentences, model smoke test |
+| `ros2_node.py`, `replay_publisher.py`, `ros_image.py`, `docker/` | ROS 2 Jazzy node (adapter c), image replay, Image<->NumPy without cv_bridge, Docker image + end-to-end demo script |
 | `docs/` | `SETUP_LAPTOP.md`, `LINKSOUL.md`, reports in `docs/reports/`. `ISAAC_SIM.md` and `ROBOT_DEPLOY.md` follow in phases 3-4 |
 
 ## Quick start (laptop)
