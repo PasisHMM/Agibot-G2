@@ -85,7 +85,12 @@ def parse_args():
     ap.add_argument("--kit-dir", default="", help="writable Kit token dir (geniesim3 needs /workspace/.kit)")
     ap.add_argument("--list-characters", action="store_true", help="print available character USDs and exit")
     ap.add_argument("--save-usd", default="", help="also save the built scene as a USD file (open it later in the Isaac Sim GUI)")
-    return ap.parse_known_args()[0]
+    # argparse would read "-x" / "-y" after --char-forward as a new option: join them first
+    argv = sys.argv[1:]
+    for k in range(len(argv) - 1):
+        if argv[k] == "--char-forward" and argv[k + 1] in ("-x", "-y", "+x", "+y"):
+            argv[k], argv[k + 1] = f"--char-forward={argv[k + 1]}", ""
+    return ap.parse_known_args([a for a in argv if a != ""])[0]
 
 
 ARGS = parse_args()

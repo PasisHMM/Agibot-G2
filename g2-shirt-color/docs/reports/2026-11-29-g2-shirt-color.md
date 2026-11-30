@@ -498,3 +498,9 @@ saving all work on 5.1.
   - the Stage tree with `G2HeadCam`, `Person0..2` and `genie`.
 - The people stand in a **T-pose**, arms out to the sides, because no animation is loaded.
 - Still open: whether they face the robot camera. In the screenshot's perspective view the lab coat's front (badge) seems to face the same way as the robot, which would mean they turn their backs to the camera. To be checked in the `G2HeadCam` view. If it is their backs, use `--char-forward -x`.
+
+**Bug found in the lab:** `--char-forward -y` failed with `expected one argument`. argparse reads a
+value that starts with `-` as a new option. The docs had suggested exactly that form.
+
+- **Workaround now:** write it as `--char-forward=-y`.
+- **Fix:** `parse_args()` now joins `--char-forward -x/-y/+x/+y` into one argument before parsing. All four forms were tested on the laptop.
