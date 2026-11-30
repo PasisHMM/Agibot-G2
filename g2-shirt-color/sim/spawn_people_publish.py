@@ -350,7 +350,7 @@ def guess_forward(prim) -> str:
     return CHAR_FORWARD_DEFAULT
 
 
-CHAR_FORWARD_DEFAULT = "+x"
+CHAR_FORWARD_DEFAULT = "-y"  # confirmed on Isaac Sim 5.1 (lab computer, 2026-11-30): faces the camera
 
 
 inventory = {}

@@ -118,10 +118,10 @@ ros2 run rqt_image_view rqt_image_view /shirt_color/annotated      # if rqt is i
 
 | Option | Default | Use |
 |---|---|---|
-| `--camera virtual\|robot` | `virtual` | `virtual` is a camera 0.3 m in front of the robot origin at G2 head height (`--cam-x 0.3`, `--cam-height 1.45`, `--cam-pitch 12`), so the robot head mesh does not block it, with the real intrinsics. `robot` uses the head camera prim inside the robot USD. Its pose depends on the robot's default joint state, which has not been checked |
+| `--camera virtual\|robot` | `virtual` | `virtual` is a camera 0.3 m in front of the robot origin at G2 head height (`--cam| `--char-forward=+x|-x|+y|-y` | `-y` (checked on 5.1) | 0.3`, `--cam-height 1.45`, `--cam-pitch 12`), so the robot head mesh does not block it, with the real intrinsics. `robot` uses the head camera prim inside the robot USD. Its pose depends on the robot's default joint state, which has not been checked |
 | `--people characters\|billboard\|none` | `characters` | `billboard` is the fallback: real photos on upright panels, `--billboard a.jpg,b.png,c.jpg` (1 / 2 / 3 m from the camera) |
 | `--people-json file.json` | 3 built-in people | `[["asset_rel_path", x, y, [r, g, b]], ...]` for your own colors and positions |
-| `--char-forward +x\|-x\|+y\|-y` | `+x` | if people show their **back** in the PNGs, try `-x`, `+y` or `-y` |
+| `--char-forward=+x|-x|+y|-y` | `-y` (checked on 5.1) |\|-x\|+y\|-y` | `+x` | if people show their **back** in the PNGs, try `-x`, `+y` or `-y` |
 | `--recolor solid\|tint\|none` | `solid` | `solid` binds a plain colored material to the shirt meshes; `tint` changes `diffuse_tint` of the original material |
 | `--shirt-regex` / `--exclude-regex` | see `--help` | which meshes count as upper-body clothing (checked against the mesh and material names) |
 | `--background usd` | none | e.g. a Genie Sim background USD instead of ground and wall |
@@ -139,7 +139,7 @@ ros2 run rqt_image_view rqt_image_view /shirt_color/annotated      # if rqt is i
 | PNGs are black, or `empty annotator buffer` | Kit token problem: keep `--kit-dir /workspace/.kit` (set by `in_container.sh`). Increase `--warmup`. |
 | `ROS 2 publishing FAILED` | Use `--no-ros --save-every 30` and `run_images.py outputs/sim_frames`. That is the same analysis, just offline. |
 | Topic exists but the node gets nothing | Both sides must use the same RMW. Inside the container the profile sets Cyclone DDS on loopback, so start everything from `geniesim docker5.1 into` or `run_sim.sh`. If needed, `export RMW_IMPLEMENTATION=rmw_fastrtps_cpp` in **both** shells. |
-| People seen from behind / sideways | Use `--char-forward -x` (or `+y` / `-y`). |
+| People seen from behind / sideways | Use `--char-forward | `--char-forward=+x|-x|+y|-y` | `-y` (checked on 5.1) |` (or `+y` / `-y`). |
 | People in T-pose | The characters are loaded without animation. YOLO-pose usually still finds them. A standing animation would need binding an animation clip, which is not implemented. |
 | Robot stands in the camera view / robot head camera points elsewhere | Use `--camera virtual` (default), or `--no-robot`. |
 | `geniesim benchmark run` now uses Isaac 6.2 (Genie Sim 3.6.0) | Not relevant here: our script always runs under `omni_python`. In `geniesim3` that is 5.1; to use 6.2, run it with `python3` instead. |

@@ -504,3 +504,7 @@ value that starts with `-` as a new option. The docs had suggested exactly that 
 
 - **Workaround now:** write it as `--char-forward=-y`.
 - **Fix:** `parse_args()` now joins `--char-forward -x/-y/+x/+y` into one argument before parsing. All four forms were tested on the laptop.
+
+**Facing direction confirmed:** with `--char-forward=-y`, the people face the G2 head camera
+(checked in the `G2HeadCam` view on the lab computer). This is now the default
+(`CHAR_FORWARD_DEFAULT = "-y"`), so the option is no longer needed.
