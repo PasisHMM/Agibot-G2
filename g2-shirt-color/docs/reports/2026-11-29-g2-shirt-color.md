@@ -409,3 +409,18 @@ page itself was tested earlier with a folder source.
   - The troubleshooting table has a row for this error.
 
 **Not tested:** `copy_to_container.sh` needs a running `geniesim3` container; Docker on the laptop is paused. Its shell syntax was checked.
+
+## 13. Lab Part 3, second attempt (2026-11-30)
+
+What your terminal output shows:
+
+- The prompt `isaac-sim@Precision-5860-Tower:/workspace$` means you were **already inside** the container.
+- `cd <GENIE> && ...` was typed literally, which gave `syntax error near unexpected token '&&'`.
+- `/workspace/g2sc` did not exist, so Part 2's copy step (`git pull` + `copy_to_container.sh`) had not run on the HOST yet.
+- As a result, `omni_python` looked for `/workspace/sim/...`.
+
+Fix in `LAB_TUTORIAL.md`:
+
+- Part 3 now splits "open the container (HOST)" from "run in the container", and explains what the prompt looks like in each.
+- There are no `<GENIE>` placeholders left in any command. After Part 2, every command reads the folder from `sim/.genie_path`.
+- Two new troubleshooting rows cover these two messages.

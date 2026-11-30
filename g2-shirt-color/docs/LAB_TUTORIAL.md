@@ -16,8 +16,9 @@ Each command is marked with where it runs:
 
 Paths used below:
 
-- **`<GENIE>`**: your Genie Sim folder, the one where you normally run `geniesim ...` (for example
-  `~/geniesim_workspace/genie_sim`). Use **your** path; it is not necessarily `~/genie_sim`.
+- **Your Genie Sim folder**: the one where you normally run `geniesim ...` (for example
+  `~/geniesim_workspace/genie_sim`). Part 2 needs it once; after that the scripts remember it.
+  Type the real path; the `<...>` brackets are not part of the command.
 - `~/Agibot-G2`: our repository.
 - **`$G2SC`**: where our code and results end up on the HOST. Part 2 sets it automatically.
 
@@ -55,7 +56,7 @@ python3 ~/Agibot-G2/g2-shirt-color/scripts/download_models.py --all    # YOLO we
 ## Part 2: Start the Genie Sim container and copy our code into it (HOST)
 
 ```bash
-cd <GENIE>                                   # your Genie Sim folder
+cd ~/geniesim_workspace/genie_sim            # <- YOUR Genie Sim folder (type your real path)
 geniesim docker5.1 up --headless
 docker ps --format '{{.Names}}'              # expect: geniesim3
 bash ~/Agibot-G2/g2-shirt-color/sim/copy_to_container.sh geniesim3
@@ -88,12 +89,19 @@ Expected output:
 
 This checks the most uncertain part first: are the people rendered, and do they look right?
 
+First open a terminal **inside** the container. Run this on the **HOST** (prompt `you@...`), not in a
+terminal that is already inside the container:
+
 ```bash
-cd <GENIE> && geniesim docker5.1 into              # HOST -> you are now INSIDE the container
+cd "$(cat ~/Agibot-G2/g2-shirt-color/sim/.genie_path)" && geniesim docker5.1 into
+```
+
+The prompt changes to `isaac-sim@...:/workspace$`. You are now INSIDE the container. Run:
+
+```bash
 cd /workspace/g2sc
-ls sim/spawn_people_publish.py                     # must exist; if not: repeat Part 2
-omni_python sim/spawn_people_publish.py --headless --no-ros --save-every 30 --frames 400 \
-    --out outputs/sim_frames --kit-dir /workspace/.kit
+ls sim/spawn_people_publish.py     # must print the file name; if "No such file": exit, repeat Part 2
+omni_python sim/spawn_people_publish.py --headless --no-ros --save-every 30 --frames 400     --out outputs/sim_frames --kit-dir /workspace/.kit
 ```
 
 The first start can take 5–15 min with little output; that is the shader cache. At the end, look for these lines:
@@ -203,7 +211,7 @@ average rate: 10-30
 [INFO] ... [shirt_color]: ROBOT: Hello Anna, nice to meet you! You have a nice red shirt.
 ```
 
-**Optional: talk to it while it runs.** Open a second HOST terminal, then `cd <GENIE> && geniesim docker5.1 into`:
+**Optional: talk to it while it runs.** Open a second HOST terminal, then `cd "$(cat ~/Agibot-G2/g2-shirt-color/sim/.genie_path)" && geniesim docker5.1 into`:
 
 ```bash
 source /opt/ros/jazzy/setup.bash
@@ -226,7 +234,7 @@ ros2 service call /shirt_color/trigger std_srvs/srv/Trigger
 ## Part 6: Stop everything (HOST)
 
 ```bash
-cd <GENIE> && geniesim docker5.1 down
+cd "$(cat ~/Agibot-G2/g2-shirt-color/sim/.genie_path)" && geniesim docker5.1 down
 ```
 
 ## Part 7: What to bring back (for the report and the slides)
@@ -247,6 +255,8 @@ Also note:
 
 | Symptom | Cause / fix |
 |---|---|
+| `bash: syntax error near unexpected token '&&'` | A placeholder like `<GENIE>` was typed literally. Use the commands as written now; they need no placeholder after Part 2 |
+| `cd: /workspace/g2sc: No such file or directory` (prompt `isaac-sim@...`) | Part 2 was not done (or before `git pull`). Type `exit`, then on the HOST: `cd ~/Agibot-G2 && git pull` and repeat Part 2 |
 | `can't open file ... [Errno 2] No such file or directory` in Part 3 | Our code is not in the folder the container mounts at `/workspace`. In the first tutorial version it was copied to `~/genie_sim`, which is not necessarily your Genie Sim folder. Run Part 2 again: `copy_to_container.sh` finds the right folder itself |
 | Nothing happens for minutes after starting `omni_python` | first-start shader compilation. Wait up to 15 min. `nvidia-smi` shows GPU load |
 | `Permission denied` writing `/workspace/.kit` | use `--kit-dir /tmp/kit/.kit` |
