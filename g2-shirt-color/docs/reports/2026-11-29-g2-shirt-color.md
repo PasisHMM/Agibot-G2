@@ -439,3 +439,23 @@ has **Part 2B: everything inside the container**:
 A troubleshooting row explains the `cannot be used inside the container` message.
 `download_models.py` uses only the standard library, so `omni_python` can run it; this was not tested
 in the container.
+
+## 15. Lab: Isaac Sim 5.1 numpy failure (2026-11-30)
+
+**What the log shows:**
+
+- At about 1.4 s, Kit's **prebundled** numpy (`/isaac-sim/extscache/omni.kit.pip_archive-…/pip_prebundle/numpy`) fails with `ImportError: libgfortran-040039e1.so.5.0.0: cannot open shared object file`.
+- Because of that, `omni.mdl.pymdl`, `omni.kit.numpy.common` and `omni.isaac.dynamic_control` fail to load, and Isaac Sim shuts down after about 10 s.
+- The numpy in Isaac Sim's own site-packages is fine (`omni_python -c "import numpy"` gives 1.26.4). Genie Sim's Dockerfile force-reinstalls numpy 1.26.4 there.
+- So this is a problem in the `geniesim3` image or environment, not in our script; the failure happens before our code runs.
+
+**Fix:**
+
+- New `sim/omni_run.sh` finds `libgfortran-040039e1.so*` in the container. numpy 1.26.4 wheels ship it in `numpy.libs/`.
+- It adds that folder to `LD_LIBRARY_PATH`. The `omni_python` wrapper only strips `/opt/ros` entries, so this setting survives.
+- It then runs `omni_python`.
+- `in_container.sh` and `LAB_TUTORIAL.md` now use it.
+
+**Not confirmed** until it runs on the lab computer. If the library is not found anywhere, the next step is to check whether Genie Sim's own benchmark (`geniesim benchmark run …`) shows the same error on that machine. If it does, the image is broken, and pulling or rebuilding `geniesim3` would be the fix.
+
+Also answered: our command starts Isaac Sim itself, headless, with no window. Nothing has to be launched first besides the container.

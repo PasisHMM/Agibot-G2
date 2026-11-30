@@ -20,7 +20,7 @@ bash sim/setup_venv.sh
 
 # --- 2. Isaac Sim scene (omni_python = Isaac Sim of this image)
 echo "[in_container] starting Isaac Sim scene (first start can take several minutes: shader cache)"
-omni_python sim/spawn_people_publish.py --headless --save-every 60 --out outputs/sim_frames \
+bash sim/omni_run.sh sim/spawn_people_publish.py --headless --save-every 60 --out outputs/sim_frames \
     --kit-dir /workspace/.kit $SIM_ARGS > "$OUT/sim.log" 2>&1 &
 SIM=$!
 trap 'kill $SIM $NODE 2>/dev/null || true' EXIT

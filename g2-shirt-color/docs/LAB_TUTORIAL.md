@@ -122,7 +122,7 @@ The prompt changes to `isaac-sim@...:/workspace$`. You are now INSIDE the contai
 ```bash
 cd /workspace/g2sc
 ls sim/spawn_people_publish.py     # must print the file name; if "No such file": exit, repeat Part 2
-omni_python sim/spawn_people_publish.py --headless --no-ros --save-every 30 --frames 400     --out outputs/sim_frames --kit-dir /workspace/.kit
+bash sim/omni_run.sh sim/spawn_people_publish.py --headless --no-ros --save-every 30 --frames 400     --out outputs/sim_frames --kit-dir /workspace/.kit
 ```
 
 The first start can take 5–15 min with little output; that is the shader cache. At the end, look for these lines:
@@ -154,7 +154,7 @@ xdg-open $G2SC/outputs/sim_frames/      # sim_000060.png, sim_000090.png, ...
 | People in a **T-pose** (arms straight out) | acceptable for now; continue with Part 4 and see whether YOLO still detects them |
 | Image completely **black** or `empty annotator buffer` | run again with `--warmup 200 --frames 600`. Still black: see Troubleshooting |
 | `done: 0 frames` and `vkCreateInstance failed` in the output | the container cannot use the GPU for rendering. Start it with the `geniesim` CLI as in Part 2 (it passes the needed GPU options) |
-| `person i: could not load any of ...` | run `omni_python sim/spawn_people_publish.py --headless --list-characters --kit-dir /workspace/.kit`, then use option B or ask me with that list |
+| `person i: could not load any of ...` | run `bash sim/omni_run.sh sim/spawn_people_publish.py --headless --list-characters --kit-dir /workspace/.kit`, then use option B or ask me with that list |
 | Part of the **robot** covers the picture | add `--cam-x 0.5` (moves the virtual camera further forward) |
 
 **Option B, photo billboards** (fallback when no characters are available). Real photos stand on
@@ -162,7 +162,7 @@ upright panels at 1, 2 and 3 m. Put 1–3 photos of people into `$G2SC/data/` on
 in the CONTAINER run:
 
 ```bash
-omni_python sim/spawn_people_publish.py --headless --no-ros --save-every 30 --frames 400 \
+bash sim/omni_run.sh sim/spawn_people_publish.py --headless --no-ros --save-every 30 --frames 400 \
     --out outputs/sim_frames --kit-dir /workspace/.kit \
     --people billboard --billboard data/p1.jpg,data/p2.jpg,data/p3.jpg
 ```
