@@ -487,3 +487,14 @@ saving all work on 5.1.
   1. **Live window**: restart the container with the GUI (`geniesim docker5.1 up`, no `--headless`, plus `xhost +local:` if needed), then run the script without `--headless`/`--frames`. To see the robot's view, switch the viewport camera to `G2HeadCam`.
   2. **Saved USD**: open the exported file later via File → Open in Isaac Sim (`isaacsim` alias in the container).
 - Not tested: whether the GUI start works on the lab computer (display / X11 access from the container), and the `--save-usd` export. The export uses the standard `Sdf.Layer.Export` call.
+
+**GUI run confirmed on the lab computer (2026-11-30).**
+
+- The Isaac Sim 5.1 window shows the scene as intended:
+  - ground and wall;
+  - the G2 robot, with arms stretched out;
+  - three people whose upper clothing is recolored **red** (construction worker), **blue** (police) and **green** (lab coat);
+  - trousers, shoes, hats and skin unchanged;
+  - the Stage tree with `G2HeadCam`, `Person0..2` and `genie`.
+- The people stand in a **T-pose**, arms out to the sides, because no animation is loaded.
+- Still open: whether they face the robot camera. In the screenshot's perspective view the lab coat's front (badge) seems to face the same way as the robot, which would mean they turn their backs to the camera. To be checked in the `G2HeadCam` view. If it is their backs, use `--char-forward -x`.
