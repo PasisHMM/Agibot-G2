@@ -209,7 +209,7 @@ phase, and handed over as scripts you run yourself.
 
 | File | Purpose |
 |---|---|
-| `sim/spawn_people_publish.py` | Standalone Isaac Sim script, run with `omni_python`. Builds the ground, a wall and lights. Adds the G2 robot USD (gravity 0) and a virtual G2 head camera (640x400, fx 304, 1.45 m high, pitched 12° down), or uses the robot's head camera prim. Places 3 characters at 1.3, 2.1 and 3.0 m with red, blue and green upper clothing (photo billboards as fallback). Publishes `/genie_sim/head_front_camera_rgb` (optionally depth) via the `isaacsim.ros2.bridge` Replicator writer, and/or saves PNGs. Writes `scene_inventory.json`. |
+| `sim/spawn_people_publish.py` | Standalone Isaac Sim script, run with `omni_python`. Builds the ground, a wall and lights. Adds the G2 robot USD (gravity 0) and a virtual G2 head camera (640x400, fx 304, 1.45 m high, pitched 12° down), or uses the robot's head camera prim. Places 3 characters 1, 2 and 3 m in front of the camera (x = 1.3 / 2.3 / 3.3 m, camera at x = 0.3 m) with red, blue and green upper clothing (photo billboards as fallback). Publishes `/genie_sim/head_front_camera_rgb` (optionally depth) via the `isaacsim.ros2.bridge` Replicator writer, and/or saves PNGs. Writes `scene_inventory.json`. |
 | `sim/in_container.sh` | Runs inside the Genie Sim container: creates our venv `.venv-sim` once, starts the scene, waits for the topic, runs `ros2_node.py`, sends the utterance and saves the results. |
 | `sim/run_sim.sh` | Runs on the host: copies our folder to `<genie_sim>/g2sc` (a new folder; AgiBot's files are not touched) and starts `in_container.sh` with `docker exec` as your user. |
 
@@ -331,3 +331,35 @@ direct Vulkan/RTX access, which is exactly what was missing on the laptop.
 3. If the PNGs look right, analyze them offline with our module. In the same container, set up the venv once (`bash sim/in_container.sh` does that), or copy the PNGs to the laptop and run `run_images.py outputs\sim_frames`.
 4. Full live demo: `bash sim/run_sim.sh ~/genie_sim geniesim3 90` on the host (`docs/ISAAC_SIM.md`).
 5. Bring back the logs and images listed in section 8.
+
+## 10. Second check of code against docs, and lab tutorial (2026-11-30)
+
+I re-read the code and checked it against the claims in this report, the README and the docs. Mismatches
+and real bugs found, all fixed:
+
+| # | Found | Severity | Fix |
+|---|---|---|---|
+| 1 | The virtual camera sat at (0, 0, 1.45) m. The G2 robot USD also stands at the origin, so the camera was **inside the robot's head mesh** and would have rendered a blocked image. The robot USD shows the real head camera about 10 cm in front of `head_link3`. | **bug** | New `--cam-x` (default 0.3 m) puts the camera in front of the head. People moved to x = 1.3 / 2.3 / 3.3 m, which is exactly 1 / 2 / 3 m from the camera, as agreed in Q4. The old positions were 1.0 / 1.8 / 2.7 m. The billboard spots moved the same way. |
+| 2 | The fallback "Kit version → asset server" mapped Kit 107 to Isaac **6.2**. Isaac Sim 5.1 uses Kit 107, so on `geniesim3` the people would have been looked up on the 6.2 server whenever the normal asset-root lookup fails. | **bug** (fallback only) | Kit 107 → 5.1, Kit 108–111 → 6.2 (6.2 = Kit 110, as seen on the laptop) |
+| 3 | `python3 -m venv` fails in containers without the `python3-venv` package, which would stop the first run. | risk | `sim/setup_venv.sh` falls back to `--without-pip` and uses the system pip through `--system-site-packages`. `in_container.sh` now calls it. |
+| 4 | `run_sim.sh` needed `rsync`. | risk | Falls back to `tar` if `rsync` is missing. |
+| 5 | The robot USD may bring its own physics scene with gravity. | risk | Every physics scene gets gravity 0 after loading. The script also logs the robot's bounding box (`robot bbox ...`). |
+| 6 | `SETUP_LAPTOP.md` said "47 passed". | doc | Now 54. |
+| 7 | The README said "This project is therefore AGPL-3.0", but there is no LICENSE file. | doc | Reworded: the AGPL-3.0 LICENSE file still has to be added before sharing further. **Open item for you.** |
+| 8 | `ISAAC_SIM.md` claimed `average rate: ~30` and old distances. | doc | Rate now "10–30, depends on the GPU"; distances updated; `--cam-x` documented. |
+| 9 | `ROBOT_DEPLOY.md` used `bash robot/make_wheelhouse.sh` without saying where to run it. | doc | Notes "Git Bash or WSL". |
+
+Checked and found consistent:
+
+- Agreed decisions Q4–Q17: the 5-frame burst, closest-facing selection, the 13 colors with prefixes, the 35 % pattern rule and the 50 % / 150 px "sure" rule, white balance from background pixels, the optional depth cut-off at 3.5 m, every-k processing, the browser page on 5001, text-only fallback, offline model loading with pinned hashes, and the ROS topics and service names.
+- All numbers in sections 5–7 match the logs they came from.
+
+Tests after the fixes: 54 passed (Windows). Shell syntax checked for all `sim/` and `robot/` scripts.
+
+**Not re-verified:** the camera-position fix could not be rendered. Docker Desktop on the laptop was
+paused, and rendering does not work in WSL2 Docker anyway. The first PNGs on the lab computer will
+show whether the view is clear.
+
+**New:** `docs/LAB_TUTORIAL.md` is a step-by-step guide for the lab computer, Parts 0–7. Each part says
+where to run it (HOST or CONTAINER), what output to expect, a checkpoint, and what to do if it fails.
+The order goes from least to most dependent: render-only PNG test → offline analysis of those PNGs → full live ROS 2 demo.

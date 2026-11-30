@@ -53,7 +53,7 @@ OK   yolov8s-pose.pt  sha256=234314cd8baf6261...
 .venv\Scripts\python.exe -m pytest -q
 ```
 
-Expected: `47 passed`. The model smoke test is skipped if the model file is missing.
+Expected: `54 passed`. The model smoke test is skipped if the model file is missing.
 
 ## 5. Images
 

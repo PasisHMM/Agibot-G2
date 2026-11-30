@@ -16,9 +16,9 @@ Recoloring result on 6.2 (`outputs/sim_test/scene_inventory.json`):
 
 | Person | Asset | Recolored (upper body) | Left alone |
 |---|---|---|---|
-| 0, red, 1.3 m | male_adult_construction_03 | shirt, safety vest, reflective vest strips | jeans, boots, hard hat, ear protection, skin |
-| 1, blue, 2.1 m | female_adult_police_02 | police shirt, safety vest, reflective strips | pants, shoes, hat, gloves, radio, skin |
-| 2, green, 3.0 m | male_adult_medical_01 | lab coat, scrubs shirt | scrubs pants, sneakers, stethoscope, badge, skin |
+| 0, red, 1 m from camera | male_adult_construction_03 | shirt, safety vest, reflective vest strips | jeans, boots, hard hat, ear protection, skin |
+| 1, blue, 2 m from camera | female_adult_police_02 | police shirt, safety vest, reflective strips | pants, shoes, hat, gloves, radio, skin |
+| 2, green, 3 m from camera | male_adult_medical_01 | lab coat, scrubs shirt | scrubs pants, sneakers, stethoscope, badge, skin |
 
 ## Why this approach
 
@@ -83,13 +83,13 @@ Expected output (if all goes well):
 
 ```
 [g2sc-sim] robot /geniesim_assets/robot/G2_omnipicker/robot_fix.usda at /genie
-[g2sc-sim] virtual G2 head camera at z=1.45 m, pitch 12.0 deg down, 640x400
+[g2sc-sim] virtual G2 head camera at x=0.3 z=1.45 m, pitch 12.0 deg down, 640x400
 [g2sc-sim] person 0: male_adult_construction_03.usd at (1.3, 0.25), height 1.94 m, recolored 3 of 8 meshes
-[g2sc-sim] person 1: female_adult_police_02.usd at (2.1, -0.75), height 1.84 m, recolored 3 of 9 meshes
-[g2sc-sim] person 2: male_adult_medical_01.usd at (3.0, 0.8), height 1.91 m, recolored 2 of 7 meshes
+[g2sc-sim] person 1: female_adult_police_02.usd at (2.3, -0.75), height 1.84 m, recolored 3 of 9 meshes
+[g2sc-sim] person 2: male_adult_medical_01.usd at (3.3, 0.8), height 1.91 m, recolored 2 of 7 meshes
 [g2sc-sim] ROS 2: publishing /genie_sim/head_front_camera_rgb (Rgb)
 [g2sc-sim] running ...
-average rate: ~30
+average rate: 10-30   (depends on the GPU)
 --- node
 ... ROBOT: Hello Anna, nice to meet you! You have a nice red shirt.
 ```
@@ -118,8 +118,8 @@ ros2 run rqt_image_view rqt_image_view /shirt_color/annotated      # if rqt is i
 
 | Option | Default | Use |
 |---|---|---|
-| `--camera virtual\|robot` | `virtual` | `virtual` is a camera at the G2 head height (`--cam-height 1.45`, `--cam-pitch 12`) with the real intrinsics. `robot` uses the head camera prim inside the robot USD. Its pose depends on the robot's default joint state, which has not been checked |
-| `--people characters\|billboard\|none` | `characters` | `billboard` is the fallback: real photos on upright panels, `--billboard a.jpg,b.png,c.jpg` (1.3 / 2.1 / 3.0 m) |
+| `--camera virtual\|robot` | `virtual` | `virtual` is a camera 0.3 m in front of the robot origin at G2 head height (`--cam-x 0.3`, `--cam-height 1.45`, `--cam-pitch 12`), so the robot head mesh does not block it, with the real intrinsics. `robot` uses the head camera prim inside the robot USD. Its pose depends on the robot's default joint state, which has not been checked |
+| `--people characters\|billboard\|none` | `characters` | `billboard` is the fallback: real photos on upright panels, `--billboard a.jpg,b.png,c.jpg` (1 / 2 / 3 m from the camera) |
 | `--people-json file.json` | 3 built-in people | `[["asset_rel_path", x, y, [r, g, b]], ...]` for your own colors and positions |
 | `--char-forward +x\|-x\|+y\|-y` | `+x` | if people show their **back** in the PNGs, try `-x`, `+y` or `-y` |
 | `--recolor solid\|tint\|none` | `solid` | `solid` binds a plain colored material to the shirt meshes; `tint` changes `diffuse_tint` of the original material |

@@ -15,16 +15,8 @@ OUT=outputs/sim_run
 mkdir -p "$OUT" outputs/sim_frames
 [ -f /opt/ros/jazzy/setup.bash ] && source /opt/ros/jazzy/setup.bash
 
-# --- 1. venv for our node (needs internet once; nothing in AgiBot's files changes)
-if [ ! -x .venv-sim/bin/python ]; then
-  echo "[in_container] creating .venv-sim (one time)"
-  python3 -m venv --system-site-packages .venv-sim
-  .venv-sim/bin/python -m pip install -q --upgrade pip
-  .venv-sim/bin/python -c "import torch" 2>/dev/null || \
-    .venv-sim/bin/python -m pip install -q torch==2.14.0 torchvision==0.29.0 --index-url https://download.pytorch.org/whl/cu130
-  .venv-sim/bin/python -m pip install -q ultralytics==8.4.145 lap==0.5.14 pyyaml numpy==2.5.3 opencv-python==5.0.0.93
-fi
-[ -f models/yolov8n-pose.pt ] || .venv-sim/bin/python scripts/download_models.py
+# --- 1. venv for our node (one time, needs internet; nothing in AgiBot's files changes)
+bash sim/setup_venv.sh
 
 # --- 2. Isaac Sim scene (omni_python = Isaac Sim of this image)
 echo "[in_container] starting Isaac Sim scene (first start can take several minutes: shader cache)"

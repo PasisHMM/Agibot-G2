@@ -64,5 +64,6 @@ Models load only from `models/`. Importing `g2_shirt_color` sets `YOLO_OFFLINE=1
 
 Ultralytics YOLO and the YOLOv8 weights are licensed under **AGPL-3.0**. Code that uses them and is
 distributed or offered as a network service must be released under AGPL-3.0 as well (or an
-Ultralytics Enterprise license is needed). This project is therefore AGPL-3.0.
+Ultralytics Enterprise license is needed). This project uses them, so it has to be released under AGPL-3.0 too;
+the LICENSE file (full AGPL-3.0 text) still has to be added before the repository is shared further.
 Photos of real people used for evaluation are not part of this repository.

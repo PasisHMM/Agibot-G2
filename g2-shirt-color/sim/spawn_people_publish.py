@@ -33,16 +33,17 @@ import zlib
 
 DEFAULT_PEOPLE = [
     # asset path(s) relative to <assets_root>/Isaac/People/Characters/, x, y, shirt RGB 0-1.
+    # The virtual camera is at x=0.3 m, so x = 1.3 / 2.3 / 3.3 means 1 / 2 / 3 m in front of the camera.
     # Several candidates per person ("|"-separated): folder names differ between Isaac Sim 5.1 docs
     # ("origial_" typo is NVIDIA's) and the 6.2 asset listing; the first one that loads is used.
     ("original_male_adult_construction_03/male_adult_construction_03.usd|"
      "origial_male_adult_construction_03/male_adult_construction_03.usd|"
      "male_adult_construction_03/male_adult_construction_03.usd", 1.3, 0.25, (0.80, 0.05, 0.05)),   # red
     ("female_adult_police_02/female_adult_police_02.usd|"
-     "original_female_adult_police_02/female_adult_police_02.usd", 2.1, -0.75, (0.05, 0.20, 0.75)),  # blue
+     "original_female_adult_police_02/female_adult_police_02.usd", 2.3, -0.75, (0.05, 0.20, 0.75)),  # blue
     ("original_male_adult_medical_01/male_adult_medical_01.usd|"
      "origial_male_adult_medical_01/male_adult_medical_01.usd|"
-     "M_Medical_01/M_Medical_01.usd", 3.0, 0.80, (0.10, 0.60, 0.15)),                                  # green
+     "M_Medical_01/M_Medical_01.usd", 3.3, 0.80, (0.10, 0.60, 0.15)),                                  # green
 ]
 S3_ROOTS = {"5.1": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1",
             "6.2": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2"}
@@ -58,6 +59,8 @@ def parse_args():
                     help="robot = G2 head camera prim (pose depends on the robot's joint state)")
     ap.add_argument("--camera-path", default="/genie/head_link3/head_front_Camera")
     ap.add_argument("--cam-height", type=float, default=1.45, help="virtual camera height [m]")
+    ap.add_argument("--cam-x", type=float, default=0.3,
+                    help="virtual camera x [m]; in front of the robot head (robot at origin) so the head mesh does not block it")
     ap.add_argument("--cam-pitch", type=float, default=12.0, help="virtual camera pitch down [deg]")
     ap.add_argument("--people", default="characters", choices=["characters", "billboard", "none"])
     ap.add_argument("--people-json", default="", help="JSON list [[asset_rel, x, y, [r,g,b]], ...]")
@@ -139,7 +142,7 @@ def assets_root() -> str:
     s = carb.settings.get_settings().get("/persistent/isaac/asset_root/default")
     if s:
         return s.rstrip("/")
-    ver = "6.2" if str(KIT_VERSION).startswith(("107", "108", "109", "110")) else "5.1"
+    ver = "6.2" if str(KIT_VERSION).startswith(("108", "109", "110", "111")) else "5.1"  # Isaac Sim 5.x = Kit 107, 6.2 = Kit 110 (seen)
     return S3_ROOTS[ver]
 
 
@@ -275,6 +278,14 @@ if not ARGS.no_robot:
         log(f"robot USD not found: {ARGS.robot_usd} (continuing without robot)")
 for _ in range(10):
     app.update()
+if stage.GetPrimAtPath("/genie"):
+    rb = world_bbox(stage, stage.GetPrimAtPath("/genie"))
+    if not rb.IsEmpty():
+        LOG["robot_bbox"] = {"min": list(rb.GetMin()), "max": list(rb.GetMax())}
+        log(f"robot bbox min {tuple(round(v, 2) for v in rb.GetMin())} max {tuple(round(v, 2) for v in rb.GetMax())}")
+for sp in stage.Traverse():  # the robot USD may bring its own physics scene: no gravity there either
+    if sp.IsA(UsdPhysics.Scene):
+        UsdPhysics.Scene(sp).CreateGravityMagnitudeAttr(0.0)
 
 # ---------------------------------------------------------------------------------------------- camera
 cam_path = None
@@ -304,15 +315,15 @@ if cam_path is None:
     r = Gf.Vec3d(0, -1, 0)                             # right
     u = Gf.Vec3d(math.sin(p), 0, math.cos(p))          # up
     mat = Gf.Matrix4d(r[0], r[1], r[2], 0, u[0], u[1], u[2], 0, -f[0], -f[1], -f[2], 0,
-                      0.0, 0.0, ARGS.cam_height, 1)
+                      ARGS.cam_x, 0.0, ARGS.cam_height, 1)
     UsdGeom.Xformable(cam.GetPrim()).AddTransformOp().Set(mat)
     focal = 10.0  # G2 head RGB: 640x400, fx 304.3, fy 304.2 (grasp demo sensor files)
     cam.CreateFocalLengthAttr(focal)
     cam.CreateHorizontalApertureAttr(focal * 640 / 304.3)
     cam.CreateVerticalApertureAttr(focal * 400 / 304.2)
     cam.CreateClippingRangeAttr(Gf.Vec2f(0.05, 100.0))
-    LOG["virtual_camera"] = {"height": ARGS.cam_height, "pitch_down_deg": ARGS.cam_pitch}
-    log(f"virtual G2 head camera at z={ARGS.cam_height} m, pitch {ARGS.cam_pitch} deg down, 640x400")
+    LOG["virtual_camera"] = {"x": ARGS.cam_x, "height": ARGS.cam_height, "pitch_down_deg": ARGS.cam_pitch}
+    log(f"virtual G2 head camera at x={ARGS.cam_x} z={ARGS.cam_height} m, pitch {ARGS.cam_pitch} deg down, 640x400")
 
 cam_world = UsdGeom.Xformable(stage.GetPrimAtPath(cam_path)).ComputeLocalToWorldTransform(
     Usd.TimeCode.Default()).ExtractTranslation()
@@ -403,7 +414,7 @@ if ARGS.people == "characters":
             log(f"person {i}: NOTHING matched --shirt-regex; see scene_inventory.json for mesh/material names")
 elif ARGS.people == "billboard":
     photos = [p for p in ARGS.billboard.split(",") if p]
-    spots = [(1.3, 0.25), (2.1, -0.75), (3.0, 0.8)]
+    spots = [(1.3, 0.25), (2.3, -0.75), (3.3, 0.8)]
     for i, photo in enumerate(photos[:len(spots)]):
         photo = os.path.abspath(photo)
         try:

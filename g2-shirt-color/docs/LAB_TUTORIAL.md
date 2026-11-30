@@ -1,0 +1,242 @@
+# Lab computer tutorial: G2 Shirt Color in Isaac Sim, step by step
+
+Follow this on the **lab computer**: a Linux PC with an NVIDIA GPU and the Genie Sim `geniesim3` image.
+Do the parts in order. Every part ends with a **checkpoint**: only continue when it looks as described.
+
+How long it takes:
+
+- Parts 0–2: about 15 min.
+- Part 3: the first Isaac Sim start builds the shader cache, which takes **5–15 min**. Later starts take about 1 min.
+- Parts 4–5: about 15 min.
+
+Each command is marked with where it runs:
+
+- **HOST**: a normal terminal on the lab computer.
+- **CONTAINER**: a terminal inside the Genie Sim container, opened with `geniesim docker5.1 into`.
+
+Paths used below. Replace them if yours differ:
+
+- `~/genie_sim`: your Genie Sim checkout, the folder where you normally run `geniesim ...`.
+- `~/Agibot-G2`: our repository.
+
+---
+
+## Part 0: Check the computer (HOST)
+
+```bash
+nvidia-smi                                   # GPU and driver visible
+docker --version
+docker images | grep -i geniesim             # expect a line with geniesim3
+which geniesim                               # the Genie Sim CLI
+cat ~/genie_sim/VERSION                      # write this down (3.5.0 or 3.6.0)
+curl -sI https://omniverse-content-production.s3-us-west-2.amazonaws.com | head -1   # internet: expect HTTP/...
+```
+
+✅ **Checkpoint:**
+
+- `nvidia-smi` shows the GPU.
+- The `geniesim3` image exists.
+- `geniesim` is found.
+- The `curl` line prints an `HTTP/` status.
+
+❌ No internet: the human characters cannot be downloaded. Use the photo-billboard variant in Part 3,
+option B. The Python packages in Part 4 also need internet once.
+
+## Part 1: Get our code into the Genie Sim folder (HOST)
+
+```bash
+git clone https://github.com/PasisHMM/Agibot-G2.git ~/Agibot-G2        # or: cd ~/Agibot-G2 && git pull
+python3 ~/Agibot-G2/g2-shirt-color/scripts/download_models.py --all    # YOLO weights, checks SHA-256
+mkdir -p ~/genie_sim/g2sc
+cp -r ~/Agibot-G2/g2-shirt-color/. ~/genie_sim/g2sc/
+ls ~/genie_sim/g2sc                                                     # sim/ ros2_node.py models/ ...
+```
+
+The Genie Sim container sees the folder `~/genie_sim` as `/workspace`, so our code appears inside
+the container at **`/workspace/g2sc`**. It is a new folder of our own; no AgiBot file is changed.
+
+✅ **Checkpoint:**
+
+- `download_models.py` prints `OK   yolov8n-pose.pt` and `OK   yolov8s-pose.pt`.
+- `~/genie_sim/g2sc/sim/spawn_people_publish.py` exists.
+
+## Part 2: Start the Genie Sim container (HOST)
+
+```bash
+cd ~/genie_sim
+geniesim docker5.1 up --headless
+docker ps --format '{{.Names}}'
+```
+
+✅ **Checkpoint:** `docker ps` lists **`geniesim3`**.
+
+If your team starts Genie Sim differently, use that command. You only need a running `geniesim3`
+container.
+
+## Part 3: First render test, no ROS (CONTAINER)
+
+This checks the most uncertain part first: are the people rendered, and do they look right?
+
+```bash
+cd ~/genie_sim && geniesim docker5.1 into          # HOST -> you are now INSIDE the container
+cd /workspace/g2sc
+omni_python sim/spawn_people_publish.py --headless --no-ros --save-every 30 --frames 400 \
+    --out outputs/sim_frames --kit-dir /workspace/.kit
+```
+
+The first start can take 5–15 min with little output; that is the shader cache. At the end, look for these lines:
+
+```
+[g2sc-sim] kit 107.x ..., assets root https://...Assets/Isaac/5.1
+[g2sc-sim] robot /geniesim_assets/robot/G2_omnipicker/robot_fix.usda at /genie
+[g2sc-sim] robot bbox min (...) max (...)
+[g2sc-sim] virtual G2 head camera at x=0.3 z=1.45 m, pitch 12.0 deg down, 640x400
+[g2sc-sim] person 0: male_adult_construction_03.usd at (1.3, 0.25), height 1.9x m, recolored 3 of 8 meshes
+[g2sc-sim] person 1: female_adult_police_02.usd at (2.3, -0.75), height 1.8x m, recolored 3 of 9 meshes
+[g2sc-sim] person 2: male_adult_medical_01.usd at (3.3, 0.8), height 1.9x m, recolored 2 of 7 meshes
+[g2sc-sim] running (frames=400, save_every=30, out=outputs/sim_frames)
+[g2sc-sim] done: 400 frames, 11 PNGs in outputs/sim_frames
+```
+
+Now open the pictures on the **HOST**, in a second normal terminal or the file manager:
+
+```bash
+xdg-open ~/genie_sim/g2sc/outputs/sim_frames/      # sim_000060.png, sim_000090.png, ...
+```
+
+✅ **Checkpoint:** look at one of the later PNGs and check the table.
+
+| What you see | What to do |
+|---|---|
+| 3 people, front view: **red** (near), **blue**, **green** (far) upper clothing, normal colors | ✅ go to Part 4 |
+| People seen **from behind** or from the side | run again with `--char-forward -x` (then `+y`, then `-y`) until they face the camera. Write the value down, Part 5 needs it |
+| People in a **T-pose** (arms straight out) | acceptable for now; continue with Part 4 and see whether YOLO still detects them |
+| Image completely **black** or `empty annotator buffer` | run again with `--warmup 200 --frames 600`. Still black: see Troubleshooting |
+| `done: 0 frames` and `vkCreateInstance failed` in the output | the container cannot use the GPU for rendering. Start it with the `geniesim` CLI as in Part 2 (it passes the needed GPU options) |
+| `person i: could not load any of ...` | run `omni_python sim/spawn_people_publish.py --headless --list-characters --kit-dir /workspace/.kit`, then use option B or ask me with that list |
+| Part of the **robot** covers the picture | add `--cam-x 0.5` (moves the virtual camera further forward) |
+
+**Option B, photo billboards** (fallback when no characters are available). Real photos stand on
+upright panels at 1, 2 and 3 m. Put 1–3 photos of people into `~/genie_sim/g2sc/data/` on the HOST, then
+in the CONTAINER run:
+
+```bash
+omni_python sim/spawn_people_publish.py --headless --no-ros --save-every 30 --frames 400 \
+    --out outputs/sim_frames --kit-dir /workspace/.kit \
+    --people billboard --billboard data/p1.jpg,data/p2.jpg,data/p3.jpg
+```
+
+## Part 4: Analyze the simulated pictures with our module (CONTAINER)
+
+Run this still inside the container, in `/workspace/g2sc`:
+
+```bash
+bash sim/setup_venv.sh            # one time, a few minutes, needs internet
+.venv-sim/bin/python run_images.py outputs/sim_frames --out outputs/sim_analyzed --name Anna
+```
+
+Expected output, one line per picture:
+
+```
+[setup_venv] ok: torch 2.x  cuda True | ultralytics 8.4.145
+sim_000090.png: 3 person(s), 25 ms  ->  Hello Anna, nice to meet you! You have a nice red shirt.
+...
+wrote 11 annotated image(s), results.json, results.csv to outputs/sim_analyzed
+```
+
+Then on the HOST, look at `~/genie_sim/g2sc/outputs/sim_analyzed/*_annotated.jpg`. You should see boxes,
+keypoints, a yellow torso outline and color labels.
+
+✅ **Checkpoint:**
+
+- People are detected: the sentence is not "Please step a little closer".
+- The colors are about right (red / blue / green).
+
+| Problem | What to do |
+|---|---|
+| `0 person(s)` everywhere | YOLO does not recognize the characters (for example because of the T-pose). Use option B (billboards) for the demo |
+| Detected, but the torso is skipped ("no torso visible") | the characters are too far away or turned sideways. Check `--char-forward` |
+| Color names slightly off (e.g. "dark red") | fine: the color names come from the rendered lighting |
+
+## Part 5: Full live demo with ROS 2 (HOST)
+
+This runs everything together: the Isaac Sim camera is published as a ROS 2 topic, our node listens,
+and the voice trigger "my name is Anna" is simulated.
+
+Leave the container first by typing `exit`. Then, on the HOST:
+
+```bash
+cd ~/Agibot-G2/g2-shirt-color
+bash sim/run_sim.sh ~/genie_sim geniesim3 120
+# if you needed a different facing direction in Part 3:
+SIM_ARGS="--char-forward -x" bash sim/run_sim.sh ~/genie_sim geniesim3 120
+```
+
+`run_sim.sh` does the following:
+
+- copies the code to `~/genie_sim/g2sc` again; your `.venv-sim` and `outputs` are kept;
+- inside the container it starts the scene with ROS 2 publishing on;
+- waits for `/genie_sim/head_front_camera_rgb`;
+- starts our `ros2_node.py`;
+- sends "Hi Genie, my name is Anna";
+- runs for 120 s.
+
+Expected output:
+
+```
+[g2sc-sim] ROS 2: publishing /genie_sim/head_front_camera_rgb (Rgb)
+average rate: 10-30
+--- node
+[INFO] ... [shirt_color]: ready: image=/genie_sim/head_front_camera_rgb ...
+[INFO] ... [shirt_color]: ROBOT: Hello Anna, nice to meet you! You have a nice red shirt.
+```
+
+**Optional: talk to it while it runs.** Open a second HOST terminal, then `cd ~/genie_sim && geniesim docker5.1 into`:
+
+```bash
+source /opt/ros/jazzy/setup.bash
+ros2 topic echo /shirt_color/sentence &
+ros2 topic pub --once /shirt_color/utterance std_msgs/msg/String "{data: 'Hello, my name is Max'}"
+ros2 service call /shirt_color/trigger std_srvs/srv/Trigger
+```
+
+✅ **Checkpoint:**
+
+- There is a line with `ROBOT: Hello Anna ...`.
+- Files `*_trigger.jpg` appear in `~/genie_sim/g2sc/outputs/sim_run/`.
+
+| Problem | What to do |
+|---|---|
+| `WARNING: no camera messages seen` | the PNG path still works, so use Parts 3–4 for the demo. Look in `~/genie_sim/g2sc/outputs/sim_run/sim.log` for `ROS 2 publishing FAILED` |
+| Topic is listed but the node shows no `ROBOT:` line | DDS mismatch. In both container shells run `export RMW_IMPLEMENTATION=rmw_fastrtps_cpp`, then run Part 5 manually (see the "Manual mode" section in `docs/ISAAC_SIM.md`) |
+| `no pip available in the container` | the container has no pip for `python3`. Ask me; we can then run the analysis on the laptop instead (copy `outputs/sim_frames` and use `run_images.py` there) |
+
+## Part 6: Stop everything (HOST)
+
+```bash
+cd ~/genie_sim && geniesim docker5.1 down
+```
+
+## Part 7: What to bring back (for the report and the slides)
+
+From `~/genie_sim/g2sc/outputs/`:
+
+- `sim_frames/scene_inventory.json` and 2–3 `sim_frames/sim_*.png`
+- `sim_analyzed/results.csv` and 2–3 `sim_analyzed/*_annotated.jpg`
+- `sim_run/sim.log`, `sim_run/node.log` and 1–2 `sim_run/*_trigger.jpg` (if Part 5 worked)
+
+Also note:
+
+- the Genie Sim `VERSION`;
+- the `--char-forward` value you needed, if any;
+- what went wrong, if anything: which part, and the last 20 lines of the output.
+
+## Troubleshooting (more in `docs/ISAAC_SIM.md`)
+
+| Symptom | Cause / fix |
+|---|---|
+| Nothing happens for minutes after starting `omni_python` | first-start shader compilation. Wait up to 15 min. `nvidia-smi` shows GPU load |
+| `Permission denied` writing `/workspace/.kit` | use `--kit-dir /tmp/kit/.kit` |
+| PNGs black after `--warmup 200` | renderer issue. Try `--background ""` (default) and `--no-robot`. Send me `sim.log` |
+| `geniesim docker5.1 into` opens a shell but `omni_python` is not found | your image or CLI version differs. `ls /isaac-sim` should exist. Run `/isaac-sim/python.sh sim/spawn_people_publish.py ...` instead |
+| The robot looks wrong / is in the way | it is only decoration: `--no-robot` removes it, `--camera virtual` (the default) does not depend on it |

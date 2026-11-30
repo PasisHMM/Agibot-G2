@@ -26,7 +26,7 @@ In PowerShell, in `g2-shirt-color`:
 
 ```powershell
 .venv\Scripts\python.exe scripts\download_models.py --all
-bash robot/make_wheelhouse.sh 3.12
+bash robot/make_wheelhouse.sh 3.12      # Git Bash or WSL; needs pip or uvx
 .venv\Scripts\python.exe robot\make_bundle.py
 scp outputs\g2-shirt-color-robot.tar.gz agi@10.42.1.101:~/
 ```

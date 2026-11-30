@@ -20,8 +20,13 @@ docker ps --format '{{.Names}}' | grep -qx "$CONTAINER" || {
 echo "[host] genie_sim version: $(cat "$GENIE/VERSION" 2>/dev/null || echo unknown)"
 echo "[host] syncing $HERE -> $GENIE/g2sc"
 mkdir -p "$GENIE/g2sc"
-rsync -a --delete --exclude .venv --exclude .venv-sim --exclude outputs --exclude data --exclude .git \
-      "$HERE/" "$GENIE/g2sc/"
+if command -v rsync >/dev/null; then
+  rsync -a --delete --exclude .venv --exclude .venv-sim --exclude outputs --exclude data --exclude .git \
+        "$HERE/" "$GENIE/g2sc/"
+else  # no rsync: plain copy of the code folders/files (keeps an existing .venv-sim and outputs)
+  (cd "$HERE" && tar cf - --exclude .venv --exclude .venv-sim --exclude outputs --exclude data --exclude .git .) \
+    | (cd "$GENIE/g2sc" && tar xf -)
+fi
 mkdir -p "$GENIE/g2sc/outputs"
 
 docker exec -it -u "$(id -u):$(id -g)" -e HOME=/home/isaac-sim -e SIM_ARGS="${SIM_ARGS:-}" \
