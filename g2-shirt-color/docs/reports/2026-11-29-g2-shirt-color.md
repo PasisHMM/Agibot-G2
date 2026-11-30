@@ -424,3 +424,18 @@ Fix in `LAB_TUTORIAL.md`:
 - Part 3 now splits "open the container (HOST)" from "run in the container", and explains what the prompt looks like in each.
 - There are no `<GENIE>` placeholders left in any command. After Part 2, every command reads the folder from `sim/.genie_path`.
 - Two new troubleshooting rows cover these two messages.
+
+## 14. Lab: host/container confusion (2026-11-30)
+
+A host-only command (`geniesim docker5.1 into`) was run **inside** the container again. The prompt
+`isaac-sim@...` shows the container. To remove the host/container switching, `LAB_TUTORIAL.md` now
+has **Part 2B: everything inside the container**:
+
+- `git clone` (or `curl` + `tar`) into `/workspace/Agibot-G2`;
+- download the models with `omni_python scripts/download_models.py`;
+- run Part 3 from `/workspace/Agibot-G2/g2-shirt-color`;
+- for Part 5, run `bash sim/in_container.sh` directly instead of `run_sim.sh`.
+
+A troubleshooting row explains the `cannot be used inside the container` message.
+`download_models.py` uses only the standard library, so `omni_python` can run it; this was not tested
+in the container.

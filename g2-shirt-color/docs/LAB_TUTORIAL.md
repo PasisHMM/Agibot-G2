@@ -85,6 +85,27 @@ Expected output:
 
 `$G2SC` is only set in **this** terminal. In a new terminal, run the `G2SC=...` line again.
 
+## Part 2B: Simplest way, everything inside the container (no host steps)
+
+Use this if your terminal is already **inside** the container (prompt `isaac-sim@...:/workspace$`), or if
+switching between host and container is confusing. The container has internet, so it can fetch our
+code itself. The folder `/workspace/Agibot-G2` is also visible on the host, inside your Genie Sim folder.
+
+```bash
+cd /workspace
+git clone https://github.com/PasisHMM/Agibot-G2.git || (cd Agibot-G2 && git pull)
+# no git in the container?  curl -L https://github.com/PasisHMM/Agibot-G2/archive/refs/heads/main.tar.gz | tar xz && mv Agibot-G2-main Agibot-G2
+cd /workspace/Agibot-G2/g2-shirt-color
+omni_python scripts/download_models.py --all
+ls sim/spawn_people_publish.py
+```
+
+✅ **Checkpoint:** two `OK` lines, and `ls` prints `sim/spawn_people_publish.py`.
+
+From now on, **wherever the tutorial says `cd /workspace/g2sc`, use `cd /workspace/Agibot-G2/g2-shirt-color`**.
+On the host, the results are in `<your Genie Sim folder>/Agibot-G2/g2-shirt-color/outputs/`.
+For Part 5, skip `run_sim.sh` and run this inside the container instead: `bash sim/in_container.sh 120`.
+
 ## Part 3: First render test, no ROS (CONTAINER)
 
 This checks the most uncertain part first: are the people rendered, and do they look right?
@@ -255,6 +276,7 @@ Also note:
 
 | Symptom | Cause / fix |
 |---|---|
+| `'geniesim docker5.1' cannot be used inside the container` | You are already inside the container (prompt `isaac-sim@...`). Either type `exit` to get back to the host, or do Part 2B, which works entirely inside the container |
 | `bash: syntax error near unexpected token '&&'` | A placeholder like `<GENIE>` was typed literally. Use the commands as written now; they need no placeholder after Part 2 |
 | `cd: /workspace/g2sc: No such file or directory` (prompt `isaac-sim@...`) | Part 2 was not done (or before `git pull`). Type `exit`, then on the HOST: `cd ~/Agibot-G2 && git pull` and repeat Part 2 |
 | `can't open file ... [Errno 2] No such file or directory` in Part 3 | Our code is not in the folder the container mounts at `/workspace`. In the first tutorial version it was copied to `~/genie_sim`, which is not necessarily your Genie Sim folder. Run Part 2 again: `copy_to_container.sh` finds the right folder itself |
