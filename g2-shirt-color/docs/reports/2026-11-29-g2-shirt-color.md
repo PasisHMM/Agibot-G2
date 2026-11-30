@@ -55,11 +55,11 @@ Each phase ends with a stop: results + timings in this report, wait for OK.
 5. `eval_accuracy.py` + run on your labeled photos (when provided).
 6. `docs/SETUP_LAPTOP.md` (Windows part).
 
-**Phase 2 — ROS 2 node (laptop, WSL2 Jazzy)**
+**Phase 2 — ROS 2 node (laptop; as built: Docker image `g2sc-ros:jazzy`, not WSL2 — optional for the lab, see section 7)**
 - `ros2_node.py`: params for image/depth topics; publishes JSON (`std_msgs/String`) + annotated image; continuous mode + on-demand via `/shirt_color/utterance` (String) and a trigger service; sentence topic.
-- `replay_publisher.py` for tests; WSL2 part of `SETUP_LAPTOP.md`.
+- `replay_publisher.py` for tests; Docker part of `SETUP_LAPTOP.md`.
 
-**Phase 3 — Isaac Sim (lab VM, geniesim3)**
+**Phase 3 — Isaac Sim (lab computer — a physical Linux PC, not a VM; geniesim3)**
 - Investigate the head-camera stream: RT scene camera config vs benchmark `app.enable_ros`; pick simplest working path, document what is confirmed.
 - Place 2–3 characters at 1/2/3 m with recolored shirts (2-day time-box) → else billboard fallback.
 - `sim/run_sim.sh` (host vs container commands marked), saves annotated frames; `docs/ISAAC_SIM.md`. AgiBot code untouched.
@@ -160,7 +160,7 @@ ROS 2 Jazzy node in WSL2 with replay publisher, utterance topic + trigger servic
 WSL has only **Ubuntu 26.04**, and ROS 2 Jazzy packages exist only for Ubuntu 24.04. No ROS was installed in
 WSL. The laptop runs Genie Sim through `geniesim docker6.2`, i.e. the **`geniesim4`** image (Isaac Sim 6.2),
 not `geniesim3`. A small dedicated ROS image keeps AgiBot's images untouched and can run next to the
-Genie Sim container on the lab VM (host network, same `ROS_DOMAIN_ID`).
+Genie Sim container on the lab computer (host network, same `ROS_DOMAIN_ID`).
 
 ### Validation
 - `pytest`: **52 passed** on Windows and **52 passed** inside the container.
@@ -192,12 +192,12 @@ A trigger answer takes about 0.5 s to collect 5 frames at 10 Hz plus about 0.13 
 - Two separate containers talking over DDS on Docker Desktop's bridge network were not tested. Everything ran inside one container.
 - Whether the rqt window is visible has not been confirmed.
 
-### Next (phase 3, after your OK, on the lab VM)
+### Next (phase 3, after your OK, on the lab computer)
 1. Check whether the `geniesim3` scene publishes the head camera, from the RT scene config or the benchmark `app.enable_ros`.
 2. Place human characters with recolored shirts at 1, 2 and 3 m (time-box: 2 days), with the billboard as fallback.
 3. Write `sim/run_sim.sh` and `docs/ISAAC_SIM.md`.
 
-Facts needed from the lab VM: OS, Docker and NVIDIA versions, and the exact `geniesim3` start commands your team uses.
+Facts needed from the lab computer: OS, Docker and NVIDIA versions, and the exact `geniesim3` start commands your team uses.
 
 ## 7. Phases 3 and 4 (2026-11-29)
 
@@ -290,3 +290,44 @@ Details and sources are in `docs/ISAAC_SIM.md`.
 5. **Push:** done on 2026-11-29 at your request. `main` (`a977476..b454e40`) was pushed to https://github.com/PasisHMM/Agibot-G2; this report update was pushed after that.
 
 Open questions (non-blocking): Genie Sim version on the lab computer (3.5.0 or 3.6.0); whether the lab computer has internet for the NVIDIA character assets; G2 board type; whether the robot can speak at all.
+
+## 9. Your questions from 2026-11-30
+
+**Why WSL2 Jazzy if we use the lab?** You don't need it. Section 3 (the plan) said "WSL2 Jazzy", but that
+was replaced while building it: WSL on the laptop is Ubuntu 26.04, and Jazzy doesn't support it. Phase 2
+became a Docker image (`g2sc-ros:jazzy`). Its only purpose is to test the ROS 2 node on the laptop
+**without** a simulator, using replayed photos. That test already passed. On the lab computer,
+`sim/in_container.sh` runs our node **inside the Genie Sim container**, using its own ROS 2 Jazzy, so
+neither WSL2 nor our Docker image is involved.
+
+**"VM" in phase 3.** That word was out of date and has been corrected in section 3. Nothing in the scripts
+depends on a VM. They need a Linux machine with an NVIDIA GPU and driver, Docker with GPU support, the
+`geniesim` CLI and the `geniesim3` image. A physical lab PC is actually the better case: Isaac Sim gets
+direct Vulkan/RTX access, which is exactly what was missing on the laptop.
+
+**Will it work?** Honest status:
+
+| Part | Confidence | Why / fallback |
+|---|---|---|
+| Starting the Genie Sim container, copying our folder | high | standard `geniesim docker5.1 up` and `docker exec`, same as `geniesim docker5.1 into` |
+| Scene build, robot, people, shirt recoloring | high | tested on Isaac Sim 6.2. On 5.1 the same USD calls apply; character paths have 5.1 variants |
+| Rendering the camera to PNGs | medium | standard Replicator `rgb` annotator. Kit token workaround included. Not run yet on any GPU machine |
+| ROS 2 topic from Isaac Sim, and our node receiving it | medium | standard `isaacsim.ros2.bridge` writer. DDS/RMW settings inside the container are the risk. Fallback: `--no-ros --save-every 30`, then `run_images.py outputs/sim_frames` (same analysis, offline) |
+| YOLO-pose detecting the 3D characters | medium | characters are realistic, but untested. If they are not detected, or show a T-pose: billboard fallback (`--people billboard`) |
+| Characters facing the camera | unknown | one flag (`--char-forward`) fixes it. Check the first PNG |
+| Lab computer needs internet | required | character assets come from NVIDIA's server, and the first run installs Python packages |
+
+**How to test it, in order.** Each step only needs the previous one to work.
+
+1. On the lab computer: `cd ~/genie_sim && geniesim docker5.1 up --headless`.
+2. **Quick render test, about 5 minutes, no ROS:**
+   ```bash
+   geniesim docker5.1 into
+   cd /workspace && git clone https://github.com/PasisHMM/Agibot-G2.git g2repo   # or copy the folder
+   cd g2repo/g2-shirt-color
+   omni_python sim/spawn_people_publish.py --headless --no-ros --save-every 30 --frames 300 --out outputs/sim_frames
+   ```
+   Look at `outputs/sim_frames/sim_*.png`. Are the people visible, facing the camera, with red, blue and green shirts?
+3. If the PNGs look right, analyze them offline with our module. In the same container, set up the venv once (`bash sim/in_container.sh` does that), or copy the PNGs to the laptop and run `run_images.py outputs\sim_frames`.
+4. Full live demo: `bash sim/run_sim.sh ~/genie_sim geniesim3 90` on the host (`docs/ISAAC_SIM.md`).
+5. Bring back the logs and images listed in section 8.
