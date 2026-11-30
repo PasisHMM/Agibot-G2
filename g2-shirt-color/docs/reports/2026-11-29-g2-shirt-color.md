@@ -479,3 +479,11 @@ saving all work on 5.1.
 - What the PNGs show: whether the people face the camera, whether they are in a T-pose, and whether the robot covers part of the view. The robot's front reaches x = 0.38 m, just in front of the camera at x = 0.3 m. If it shows in the picture, use `--cam-x 0.5`.
 - Part 4: YOLO on the simulated frames.
 - Part 5: the ROS 2 topic.
+
+## 16. Viewing the scene in the Isaac Sim GUI (2026-11-30)
+
+- New option `--save-usd FILE`: after building the scene, the script exports the stage. It contains the robot reference, people, recolored materials, camera and lights.
+- `LAB_TUTORIAL.md` Part 3B explains two ways to view the scene:
+  1. **Live window**: restart the container with the GUI (`geniesim docker5.1 up`, no `--headless`, plus `xhost +local:` if needed), then run the script without `--headless`/`--frames`. To see the robot's view, switch the viewport camera to `G2HeadCam`.
+  2. **Saved USD**: open the exported file later via File → Open in Isaac Sim (`isaacsim` alias in the container).
+- Not tested: whether the GUI start works on the lab computer (display / X11 access from the container), and the `--save-usd` export. The export uses the standard `Sdf.Layer.Export` call.

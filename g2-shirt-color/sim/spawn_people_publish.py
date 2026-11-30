@@ -84,6 +84,7 @@ def parse_args():
     ap.add_argument("--out", default="outputs/sim")
     ap.add_argument("--kit-dir", default="", help="writable Kit token dir (geniesim3 needs /workspace/.kit)")
     ap.add_argument("--list-characters", action="store_true", help="print available character USDs and exit")
+    ap.add_argument("--save-usd", default="", help="also save the built scene as a USD file (open it later in the Isaac Sim GUI)")
     return ap.parse_known_args()[0]
 
 
@@ -445,6 +446,9 @@ elif ARGS.people == "billboard":
         log(f"billboard {i}: {os.path.basename(photo)} at ({x}, {y}), {w_m:.2f} x {h_m:.2f} m")
 
 LOG["people"] = inventory
+if ARGS.save_usd:
+    stage.GetRootLayer().Export(ARGS.save_usd)
+    log(f"scene saved as {ARGS.save_usd} (open it in Isaac Sim: File > Open)")
 with open(os.path.join(ARGS.out, "scene_inventory.json"), "w") as fh:
     json.dump(LOG, fh, indent=1, default=str)
 

@@ -167,6 +167,48 @@ bash sim/omni_run.sh sim/spawn_people_publish.py --headless --no-ros --save-ever
     --people billboard --billboard data/p1.jpg,data/p2.jpg,data/p3.jpg
 ```
 
+## Part 3B: See the scene in the Isaac Sim window (optional)
+
+There are two ways to look at the scene yourself.
+
+**Way 1: live window (needs a monitor on the lab computer).**
+
+1. Restart the container with a GUI. On the HOST, in your Genie Sim folder:
+
+   ```bash
+   geniesim docker5.1 down
+   geniesim docker5.1 up                  # without --headless
+   xhost +local:                          # only needed if step 2 says "cannot open display"
+   ```
+
+2. Inside the container (`geniesim docker5.1 into`):
+
+   ```bash
+   cd /workspace/Agibot-G2/g2-shirt-color
+   bash sim/omni_run.sh sim/spawn_people_publish.py --no-ros --kit-dir /workspace/.kit
+   ```
+
+   This is the same command without `--headless` and without `--frames`. An Isaac Sim window opens and
+   stays open until you close it.
+
+3. In the window:
+   - **Stage** panel (right): `/World/Person0..2`, `/genie` (robot) and `/World/G2HeadCam`.
+   - Fly around with the mouse: right button + W/A/S/D, scroll to zoom.
+   - **See what the robot sees:** at the top left of the viewport, click the camera icon, choose
+     **Cameras → G2HeadCam**. To get back to the free camera, choose **Perspective**.
+
+**Way 2: save the scene and open it later.** This works headless too:
+
+```bash
+bash sim/omni_run.sh sim/spawn_people_publish.py --headless --no-ros --frames 1 --kit-dir /workspace/.kit --save-usd outputs/g2_people_scene.usda
+```
+
+Then open `outputs/g2_people_scene.usda` in the Isaac Sim GUI with **File → Open** (Way 1, step 1, then
+start Isaac Sim with `isaacsim` inside the container).
+
+- The file references the robot from `/geniesim_assets/...` and the people from NVIDIA's server.
+- So it opens inside the Genie Sim container, with internet.
+
 ## Part 4: Analyze the simulated pictures with our module (CONTAINER)
 
 Run this still inside the container, in `/workspace/g2sc`:
