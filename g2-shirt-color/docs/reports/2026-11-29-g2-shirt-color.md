@@ -388,3 +388,24 @@ Commands checked on this laptop before writing the tutorial:
 
 Not checked by me: the interactive webcam window and the browser page with a live webcam. The browser
 page itself was tested earlier with a folder source.
+
+## 12. Lab tutorial Part 3 failed: "Errno 2 No such file or directory" (2026-11-30)
+
+**Probable cause.** This is a deduction; the full error text was not available.
+
+- The `[Errno 2]` form is Python's "can't open file", so `omni_python` did not find `sim/spawn_people_publish.py` inside the container.
+- The tutorial copied our code to a hard-coded `~/genie_sim/g2sc`. The container mounts **the real Genie Sim checkout** at `/workspace`.
+- On your laptop that checkout is `~/geniesim_workspace/genie_sim`. On the lab computer it is probably not `~/genie_sim` either.
+- Because Part 1 used `mkdir -p`, it silently created a new, unused `~/genie_sim` folder.
+
+**Fix:**
+
+- New `sim/copy_to_container.sh` asks Docker which host folder is mounted at `/workspace` (`docker inspect`), copies our code there as `g2sc`, and checks that the container sees `/workspace/g2sc/sim/spawn_people_publish.py`. It saves the folder for later steps (`sim/.genie_path`, git-ignored).
+- `sim/run_sim.sh` uses it and no longer needs a path. The old call with a path still works; the path is ignored.
+- `LAB_TUTORIAL.md`:
+  - Part 2 now starts the container and then runs `copy_to_container.sh`.
+  - All host paths use `$G2SC` instead of `~/genie_sim/g2sc`.
+  - Part 3 checks `ls sim/spawn_people_publish.py` first.
+  - The troubleshooting table has a row for this error.
+
+**Not tested:** `copy_to_container.sh` needs a running `geniesim3` container; Docker on the laptop is paused. Its shell syntax was checked.

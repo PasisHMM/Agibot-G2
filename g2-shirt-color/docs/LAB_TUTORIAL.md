@@ -14,10 +14,12 @@ Each command is marked with where it runs:
 - **HOST**: a normal terminal on the lab computer.
 - **CONTAINER**: a terminal inside the Genie Sim container, opened with `geniesim docker5.1 into`.
 
-Paths used below. Replace them if yours differ:
+Paths used below:
 
-- `~/genie_sim`: your Genie Sim checkout, the folder where you normally run `geniesim ...`.
+- **`<GENIE>`**: your Genie Sim folder, the one where you normally run `geniesim ...` (for example
+  `~/geniesim_workspace/genie_sim`). Use **your** path; it is not necessarily `~/genie_sim`.
 - `~/Agibot-G2`: our repository.
+- **`$G2SC`**: where our code and results end up on the HOST. Part 2 sets it automatically.
 
 ---
 
@@ -28,7 +30,6 @@ nvidia-smi                                   # GPU and driver visible
 docker --version
 docker images | grep -i geniesim             # expect a line with geniesim3
 which geniesim                               # the Genie Sim CLI
-cat ~/genie_sim/VERSION                      # write this down (3.5.0 or 3.6.0)
 curl -sI https://omniverse-content-production.s3-us-west-2.amazonaws.com | head -1   # internet: expect HTTP/...
 ```
 
@@ -42,44 +43,55 @@ curl -sI https://omniverse-content-production.s3-us-west-2.amazonaws.com | head 
 ❌ No internet: the human characters cannot be downloaded. Use the photo-billboard variant in Part 3,
 option B. The Python packages in Part 4 also need internet once.
 
-## Part 1: Get our code into the Genie Sim folder (HOST)
+## Part 1: Get our code (HOST)
 
 ```bash
 git clone https://github.com/PasisHMM/Agibot-G2.git ~/Agibot-G2        # or: cd ~/Agibot-G2 && git pull
 python3 ~/Agibot-G2/g2-shirt-color/scripts/download_models.py --all    # YOLO weights, checks SHA-256
-mkdir -p ~/genie_sim/g2sc
-cp -r ~/Agibot-G2/g2-shirt-color/. ~/genie_sim/g2sc/
-ls ~/genie_sim/g2sc                                                     # sim/ ros2_node.py models/ ...
 ```
 
-The Genie Sim container sees the folder `~/genie_sim` as `/workspace`, so our code appears inside
-the container at **`/workspace/g2sc`**. It is a new folder of our own; no AgiBot file is changed.
+✅ **Checkpoint:** `download_models.py` prints `OK   yolov8n-pose.pt` and `OK   yolov8s-pose.pt`.
+
+## Part 2: Start the Genie Sim container and copy our code into it (HOST)
+
+```bash
+cd <GENIE>                                   # your Genie Sim folder
+geniesim docker5.1 up --headless
+docker ps --format '{{.Names}}'              # expect: geniesim3
+bash ~/Agibot-G2/g2-shirt-color/sim/copy_to_container.sh geniesim3
+G2SC=$(cat ~/Agibot-G2/g2-shirt-color/sim/.genie_path)/g2sc && echo $G2SC
+```
+
+`copy_to_container.sh` does the following:
+
+- asks Docker which host folder the container sees as `/workspace`;
+- copies our code there into a new folder `g2sc`. No AgiBot file is changed;
+- checks that the container really sees `/workspace/g2sc`.
+
+Expected output:
+
+```
+[host] container geniesim3 mounts /home/<you>/.../genie_sim at /workspace
+[host] genie_sim version: 3.5.0
+[host] OK: /workspace/g2sc is visible inside the container
+[host] results will appear in: /home/<you>/.../genie_sim/g2sc/outputs
+```
 
 ✅ **Checkpoint:**
 
-- `download_models.py` prints `OK   yolov8n-pose.pt` and `OK   yolov8s-pose.pt`.
-- `~/genie_sim/g2sc/sim/spawn_people_publish.py` exists.
+- The script prints `OK: /workspace/g2sc is visible inside the container`.
+- Write down the Genie Sim version.
 
-## Part 2: Start the Genie Sim container (HOST)
-
-```bash
-cd ~/genie_sim
-geniesim docker5.1 up --headless
-docker ps --format '{{.Names}}'
-```
-
-✅ **Checkpoint:** `docker ps` lists **`geniesim3`**.
-
-If your team starts Genie Sim differently, use that command. You only need a running `geniesim3`
-container.
+`$G2SC` is only set in **this** terminal. In a new terminal, run the `G2SC=...` line again.
 
 ## Part 3: First render test, no ROS (CONTAINER)
 
 This checks the most uncertain part first: are the people rendered, and do they look right?
 
 ```bash
-cd ~/genie_sim && geniesim docker5.1 into          # HOST -> you are now INSIDE the container
+cd <GENIE> && geniesim docker5.1 into              # HOST -> you are now INSIDE the container
 cd /workspace/g2sc
+ls sim/spawn_people_publish.py                     # must exist; if not: repeat Part 2
 omni_python sim/spawn_people_publish.py --headless --no-ros --save-every 30 --frames 400 \
     --out outputs/sim_frames --kit-dir /workspace/.kit
 ```
@@ -101,7 +113,7 @@ The first start can take 5–15 min with little output; that is the shader cache
 Now open the pictures on the **HOST**, in a second normal terminal or the file manager:
 
 ```bash
-xdg-open ~/genie_sim/g2sc/outputs/sim_frames/      # sim_000060.png, sim_000090.png, ...
+xdg-open $G2SC/outputs/sim_frames/      # sim_000060.png, sim_000090.png, ...
 ```
 
 ✅ **Checkpoint:** look at one of the later PNGs and check the table.
@@ -117,7 +129,7 @@ xdg-open ~/genie_sim/g2sc/outputs/sim_frames/      # sim_000060.png, sim_000090.
 | Part of the **robot** covers the picture | add `--cam-x 0.5` (moves the virtual camera further forward) |
 
 **Option B, photo billboards** (fallback when no characters are available). Real photos stand on
-upright panels at 1, 2 and 3 m. Put 1–3 photos of people into `~/genie_sim/g2sc/data/` on the HOST, then
+upright panels at 1, 2 and 3 m. Put 1–3 photos of people into `$G2SC/data/` on the HOST, then
 in the CONTAINER run:
 
 ```bash
@@ -144,7 +156,7 @@ sim_000090.png: 3 person(s), 25 ms  ->  Hello Anna, nice to meet you! You have a
 wrote 11 annotated image(s), results.json, results.csv to outputs/sim_analyzed
 ```
 
-Then on the HOST, look at `~/genie_sim/g2sc/outputs/sim_analyzed/*_annotated.jpg`. You should see boxes,
+Then on the HOST, look at `$G2SC/outputs/sim_analyzed/*_annotated.jpg`. You should see boxes,
 keypoints, a yellow torso outline and color labels.
 
 ✅ **Checkpoint:**
@@ -167,14 +179,14 @@ Leave the container first by typing `exit`. Then, on the HOST:
 
 ```bash
 cd ~/Agibot-G2/g2-shirt-color
-bash sim/run_sim.sh ~/genie_sim geniesim3 120
+bash sim/run_sim.sh geniesim3 120
 # if you needed a different facing direction in Part 3:
-SIM_ARGS="--char-forward -x" bash sim/run_sim.sh ~/genie_sim geniesim3 120
+SIM_ARGS="--char-forward -x" bash sim/run_sim.sh geniesim3 120
 ```
 
 `run_sim.sh` does the following:
 
-- copies the code to `~/genie_sim/g2sc` again; your `.venv-sim` and `outputs` are kept;
+- copies the code into the container folder again (same as Part 2); your `.venv-sim` and `outputs` are kept;
 - inside the container it starts the scene with ROS 2 publishing on;
 - waits for `/genie_sim/head_front_camera_rgb`;
 - starts our `ros2_node.py`;
@@ -191,7 +203,7 @@ average rate: 10-30
 [INFO] ... [shirt_color]: ROBOT: Hello Anna, nice to meet you! You have a nice red shirt.
 ```
 
-**Optional: talk to it while it runs.** Open a second HOST terminal, then `cd ~/genie_sim && geniesim docker5.1 into`:
+**Optional: talk to it while it runs.** Open a second HOST terminal, then `cd <GENIE> && geniesim docker5.1 into`:
 
 ```bash
 source /opt/ros/jazzy/setup.bash
@@ -203,23 +215,23 @@ ros2 service call /shirt_color/trigger std_srvs/srv/Trigger
 ✅ **Checkpoint:**
 
 - There is a line with `ROBOT: Hello Anna ...`.
-- Files `*_trigger.jpg` appear in `~/genie_sim/g2sc/outputs/sim_run/`.
+- Files `*_trigger.jpg` appear in `$G2SC/outputs/sim_run/`.
 
 | Problem | What to do |
 |---|---|
-| `WARNING: no camera messages seen` | the PNG path still works, so use Parts 3–4 for the demo. Look in `~/genie_sim/g2sc/outputs/sim_run/sim.log` for `ROS 2 publishing FAILED` |
+| `WARNING: no camera messages seen` | the PNG path still works, so use Parts 3–4 for the demo. Look in `$G2SC/outputs/sim_run/sim.log` for `ROS 2 publishing FAILED` |
 | Topic is listed but the node shows no `ROBOT:` line | DDS mismatch. In both container shells run `export RMW_IMPLEMENTATION=rmw_fastrtps_cpp`, then run Part 5 manually (see the "Manual mode" section in `docs/ISAAC_SIM.md`) |
 | `no pip available in the container` | the container has no pip for `python3`. Ask me; we can then run the analysis on the laptop instead (copy `outputs/sim_frames` and use `run_images.py` there) |
 
 ## Part 6: Stop everything (HOST)
 
 ```bash
-cd ~/genie_sim && geniesim docker5.1 down
+cd <GENIE> && geniesim docker5.1 down
 ```
 
 ## Part 7: What to bring back (for the report and the slides)
 
-From `~/genie_sim/g2sc/outputs/`:
+From `$G2SC/outputs/`:
 
 - `sim_frames/scene_inventory.json` and 2–3 `sim_frames/sim_*.png`
 - `sim_analyzed/results.csv` and 2–3 `sim_analyzed/*_annotated.jpg`
@@ -235,6 +247,7 @@ Also note:
 
 | Symptom | Cause / fix |
 |---|---|
+| `can't open file ... [Errno 2] No such file or directory` in Part 3 | Our code is not in the folder the container mounts at `/workspace`. In the first tutorial version it was copied to `~/genie_sim`, which is not necessarily your Genie Sim folder. Run Part 2 again: `copy_to_container.sh` finds the right folder itself |
 | Nothing happens for minutes after starting `omni_python` | first-start shader compilation. Wait up to 15 min. `nvidia-smi` shows GPU load |
 | `Permission denied` writing `/workspace/.kit` | use `--kit-dir /tmp/kit/.kit` |
 | PNGs black after `--warmup 200` | renderer issue. Try `--background ""` (default) and `--no-robot`. Send me `sim.log` |
