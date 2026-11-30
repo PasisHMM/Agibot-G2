@@ -363,3 +363,28 @@ show whether the view is clear.
 **New:** `docs/LAB_TUTORIAL.md` is a step-by-step guide for the lab computer, Parts 0–7. Each part says
 where to run it (HOST or CONTAINER), what output to expect, a checkpoint, and what to do if it fails.
 The order goes from least to most dependent: render-only PNG test → offline analysis of those PNGs → full live ROS 2 demo.
+
+## 11. Laptop tutorial (2026-11-30)
+
+**New:** `docs/LAPTOP_TUTORIAL.md` is a step-by-step Windows guide for running the color detection on
+your own laptop. It needs no robot, no Isaac Sim and no ROS. Each part ends with a checkpoint:
+
+| Part | Content |
+|---|---|
+| 0–4 | Setup: uv, venv, packages, models, self-test |
+| 5 | Photos |
+| 6 | Live webcam, including the typed "my name is …" trigger |
+| 7 | The robot app (`g2_app.py --source webcam`) with its browser page at http://localhost:5001 |
+| 8 | Accuracy test on your own labeled photos |
+| 9 | Tuning colors with your own config file |
+| 10 | Optional ROS 2 Docker test |
+|  | Troubleshooting |
+
+Commands checked on this laptop before writing the tutorial:
+
+- Package check: `True 8.4.145`.
+- Copying and analyzing the sample images: bus.jpg → beige, zidane.jpg → black.
+- `eval_accuracy.py` on a 2-image labeled set, run to test the script. It was untested until now. It wrote `eval_report.md` as described: 1 of 2 correct. The suit labeled "dark blue" was predicted "black", which the error table showed correctly.
+
+Not checked by me: the interactive webcam window and the browser page with a live webcam. The browser
+page itself was tested earlier with a folder source.
