@@ -459,3 +459,23 @@ in the container.
 **Not confirmed** until it runs on the lab computer. If the library is not found anywhere, the next step is to check whether Genie Sim's own benchmark (`geniesim benchmark run …`) shows the same error on that machine. If it does, the image is broken, and pulling or rebuilding `geniesim3` would be the fix.
 
 Also answered: our command starts Isaac Sim itself, headless, with no window. Nothing has to be launched first besides the container.
+
+**Confirmed on the lab computer (2026-11-30).** The workaround works. On `geniesim3`, with Kit
+107.3.3 (Isaac Sim 5.1) and the asset server `.../Assets/Isaac/5.1`:
+
+- `libgfortran-040039e1.so.5.0.0` was found in `/isaac-sim/kit/python/lib/python3.11/site-packages/numpy.libs/`.
+- With that folder on `LD_LIBRARY_PATH`, the log has 0 libgfortran errors.
+- **First successful Isaac Sim 5.1 run:**
+  - robot loaded; bounding box x −0.37…0.38 m, y −1.09…1.09 m, height 1.79 m;
+  - virtual camera at x = 0.3 m;
+  - all 3 characters loaded and recolored (3/8, 3/9 and 2/7 meshes), heights 1.84–1.94 m;
+  - **35.8 fps**, 400 frames, 11 PNGs saved, about 56 s in total.
+
+This also confirms that the 5.1 character paths, the recoloring, the Kit token workaround and PNG
+saving all work on 5.1.
+
+**Still to check:**
+
+- What the PNGs show: whether the people face the camera, whether they are in a T-pose, and whether the robot covers part of the view. The robot's front reaches x = 0.38 m, just in front of the camera at x = 0.3 m. If it shows in the picture, use `--cam-x 0.5`.
+- Part 4: YOLO on the simulated frames.
+- Part 5: the ROS 2 topic.
