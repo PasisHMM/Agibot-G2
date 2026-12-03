@@ -294,6 +294,84 @@ ros2 service call /shirt_color/trigger std_srvs/srv/Trigger
 | Topic is listed but the node shows no `ROBOT:` line | DDS mismatch. In both container shells run `export RMW_IMPLEMENTATION=rmw_fastrtps_cpp`, then run Part 5 manually (see the "Manual mode" section in `docs/ISAAC_SIM.md`) |
 | `no pip available in the container` | the container has no pip for `python3`. Ask me; we can then run the analysis on the laptop instead (copy `outputs/sim_frames` and use `run_images.py` there) |
 
+## Part 5B: ONE-COMMAND DEMO, with people around the robot (CONTAINER) ⭐
+
+This is the recommended way to run the demo. One script starts everything in the right order and checks each step.
+
+- Three people stand **around** the robot, 120° apart:
+  - **red**, 1.5 m away;
+  - **blue**, 2.0 m away;
+  - **green**, 2.5 m away.
+- The head camera turns from one person to the next. The robot turns with it.
+- The camera stays on each person for 10 s.
+- Each time the camera arrives at a person, the script says "Hi Genie, my name is …" to our node and
+  prints the robot's answer.
+
+Start the container **with a window** (HOST, in your Genie Sim folder: `geniesim docker5.1 up`, without
+`--headless`). Then open a terminal inside it (`geniesim docker5.1 into`, prompt `isaac-sim@...`) and run:
+
+```bash
+cd /workspace/Agibot-G2 && git pull
+cd g2-shirt-color
+bash sim/demo_around.sh
+```
+
+What the script does before anything starts:
+
+- checks that you are inside the container;
+- checks that Isaac Sim and ROS 2 are there;
+- checks our Python environment and the model, and creates them if they are missing;
+- checks that the terminal can open a window;
+- stops leftovers of an earlier run;
+- restarts the ROS 2 daemon.
+
+Then it starts the parts one by one. It waits for each part to really work and stops with a clear
+message if one fails:
+
+1. Isaac Sim (the first start can take minutes)
+2. the camera topic, which must send images
+3. our model, which must print `ready`
+4. the live annotated view (`rqt_image_view`, if installed)
+5. the greetings
+
+Expected output:
+
+```
+[demo] 1/4 starting Isaac Sim: robot + 3 people around it ...
+        [g2sc-sim] person 0: male_adult_construction_03.usd at (1.5, 0.0) ...
+        [g2sc-sim] robot turns with the camera (physics payload unloaded: [...])
+[demo] 2/4 waiting for camera images on /genie_sim/head_front_camera_rgb ...
+[demo]    camera: average rate: 2x.xxx
+[demo] 3/4 starting our model (YOLO-pose + shirt color) ...
+[demo]    node ready
+[demo] 4/4 running. The camera turns from person to person; ...
+[demo]    said: "Hi Genie, my name is Anna"
+ROBOT: Hello Anna, nice to meet you! You have a nice red shirt.
+[demo]    camera looking at person 1 (blue) at 2.0 m
+[demo]    said: "Hi Genie, my name is Max"
+ROBOT: Hello Max, nice to meet you! You have a nice blue shirt.
+...
+```
+
+Stop it with **Ctrl+C** or by closing the Isaac Sim window. The results are in `outputs/demo_<time>/`:
+
+- `answers.txt`: every robot sentence;
+- `node/`: annotated frames;
+- `sim.log`, `node.log`.
+
+Options:
+
+| Option | Effect |
+|---|---|
+| `--dwell 15` | stay 15 s on each person |
+| `--spin` | turn continuously instead of stopping at each person |
+| `--minutes 5` | stop automatically after 5 minutes |
+| `--headless` | no Isaac Sim window, e.g. over SSH |
+| `--no-viewer` | do not open `rqt_image_view` |
+
+If the robot model looks wrong while turning, the camera still works. To turn only the camera, run
+the scene script by hand with `--no-rotate-robot`.
+
 ## Part 6: Stop everything (HOST)
 
 ```bash

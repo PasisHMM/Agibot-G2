@@ -85,6 +85,15 @@ def parse_args():
     ap.add_argument("--kit-dir", default="", help="writable Kit token dir (geniesim3 needs /workspace/.kit)")
     ap.add_argument("--list-characters", action="store_true", help="print available character USDs and exit")
     ap.add_argument("--save-usd", default="", help="also save the built scene as a USD file (open it later in the Isaac Sim GUI)")
+    ap.add_argument("--layout", default="front", choices=["front", "around"],
+                    help="front = people in a row in front of the robot; around = people in a circle around it")
+    ap.add_argument("--around-angles", default="0,120,240", help="around: angle of each person [deg, 0 = +x]")
+    ap.add_argument("--around-radii", default="1.5,2.0,2.5", help="around: distance of each person from the robot [m]")
+    ap.add_argument("--cam-motion", default="static", choices=["static", "sweep", "spin"],
+                    help="sweep = turn the head camera (and robot) from person to person; spin = turn continuously")
+    ap.add_argument("--dwell", type=float, default=8.0, help="sweep: seconds the camera stays on each person")
+    ap.add_argument("--turn-speed", type=float, default=30.0, help="sweep/spin: turning speed [deg/s]")
+    ap.add_argument("--no-rotate-robot", action="store_true", help="turn only the camera, not the robot model")
     # argparse would read "-x" / "-y" after --char-forward as a new option: join them first
     argv = sys.argv[1:]
     for k in range(len(argv) - 1):
@@ -268,6 +277,17 @@ else:
     wall.CreateFaceVertexIndicesAttr([0, 1, 2, 3])
     UsdShade.MaterialBindingAPI.Apply(wall.GetPrim()).Bind(
         make_preview_material(stage, "/World/Looks/Wall", (0.75, 0.74, 0.70)))
+    if ARGS.layout == "around":  # a closed room so every viewing direction has a background
+        for k, pts in enumerate([[(-6, -8, 0), (-6, 8, 0), (-6, 8, 4), (-6, -8, 4)],
+                                 [(-8, 6, 0), (8, 6, 0), (8, 6, 4), (-8, 6, 4)],
+                                 [(-8, -6, 0), (8, -6, 0), (8, -6, 4), (-8, -6, 4)]]):
+            w = UsdGeom.Mesh.Define(stage, f"/World/Wall{k + 1}")
+            w.CreatePointsAttr(pts)
+            w.CreateFaceVertexCountsAttr([4])
+            w.CreateFaceVertexIndicesAttr([0, 1, 2, 3])
+            w.CreateDoubleSidedAttr(True)
+            UsdShade.MaterialBindingAPI.Apply(w.GetPrim()).Bind(
+                make_preview_material(stage, "/World/Looks/Wall", (0.75, 0.74, 0.70)))
 dome = UsdLux.DomeLight.Define(stage, "/World/DomeLight")
 dome.CreateIntensityAttr(900.0)
 sun = UsdLux.DistantLight.Define(stage, "/World/Sun")
@@ -293,7 +313,42 @@ for sp in stage.Traverse():  # the robot USD may bring its own physics scene: no
     if sp.IsA(UsdPhysics.Scene):
         UsdPhysics.Scene(sp).CreateGravityMagnitudeAttr(0.0)
 
+MOVING = ARGS.cam_motion != "static"
+robot_yaw_op = None
+if MOVING and not ARGS.no_rotate_robot and stage.GetPrimAtPath("/genie"):
+    # A turning robot must not be driven by physics (PhysX would hold the links in place): unload the
+    # robot's physics payload so it is a plain visual model, then turn it with an outermost rotateZ op.
+    unloaded = []
+    for pr in list(Usd.PrimRange(stage.GetPrimAtPath("/genie"))):
+        for spec in pr.GetPrimStack():
+            lo = spec.payloadList
+            items = list(lo.explicitItems) + list(lo.prependedItems) + list(lo.appendedItems) + list(lo.addedItems)
+            if any("physics" in it.assetPath.lower() for it in items):
+                unloaded.append(pr.GetPath())
+                break
+    for pth in unloaded:
+        stage.Unload(pth)
+    for _ in range(5):
+        app.update()
+    rxf = UsdGeom.Xformable(stage.GetPrimAtPath("/genie"))
+    existing = rxf.GetOrderedXformOps()
+    robot_yaw_op = rxf.AddRotateZOp(opSuffix="g2scYaw")
+    rxf.SetXformOpOrder([robot_yaw_op] + list(existing))
+    log(f"robot turns with the camera (physics payload unloaded: {[str(p) for p in unloaded] or 'none found'})")
+
 # ---------------------------------------------------------------------------------------------- camera
+def cam_matrix(yaw_deg: float):
+    """Virtual G2 head camera: on a circle of radius --cam-x around the robot axis, looking outwards
+    in direction yaw (0 = +x), pitched --cam-pitch down. USD cameras look along their local -Z."""
+    p, a = math.radians(ARGS.cam_pitch), math.radians(yaw_deg)
+    f = (math.cos(p) * math.cos(a), math.cos(p) * math.sin(a), -math.sin(p))   # forward
+    r = (math.sin(a), -math.cos(a), 0.0)                                         # right
+    u = (math.sin(p) * math.cos(a), math.sin(p) * math.sin(a), math.cos(p))     # up
+    return Gf.Matrix4d(r[0], r[1], r[2], 0, u[0], u[1], u[2], 0, -f[0], -f[1], -f[2], 0,
+                       ARGS.cam_x * math.cos(a), ARGS.cam_x * math.sin(a), ARGS.cam_height, 1)
+
+
+cam_xf_op = None
 cam_path = None
 if ARGS.camera == "robot":
     p = stage.GetPrimAtPath(ARGS.camera_path)
@@ -316,13 +371,8 @@ if cam_path is None:
         log("falling back to the virtual G2 head camera")
     cam_path = "/World/G2HeadCam"
     cam = UsdGeom.Camera.Define(stage, cam_path)
-    p = math.radians(ARGS.cam_pitch)
-    f = Gf.Vec3d(math.cos(p), 0, -math.sin(p))         # forward
-    r = Gf.Vec3d(0, -1, 0)                             # right
-    u = Gf.Vec3d(math.sin(p), 0, math.cos(p))          # up
-    mat = Gf.Matrix4d(r[0], r[1], r[2], 0, u[0], u[1], u[2], 0, -f[0], -f[1], -f[2], 0,
-                      ARGS.cam_x, 0.0, ARGS.cam_height, 1)
-    UsdGeom.Xformable(cam.GetPrim()).AddTransformOp().Set(mat)
+    cam_xf_op = UsdGeom.Xformable(cam.GetPrim()).AddTransformOp()
+    cam_xf_op.Set(cam_matrix(0.0))
     focal = 10.0  # G2 head RGB: 640x400, fx 304.3, fy 304.2 (grasp demo sensor files)
     cam.CreateFocalLengthAttr(focal)
     cam.CreateHorizontalApertureAttr(focal * 640 / 304.3)
@@ -339,9 +389,22 @@ FORWARD_YAW = {"+x": 0.0, "+y": 90.0, "-x": 180.0, "-y": -90.0}
 
 
 def yaw_to_face(x, y, forward_axis):
-    """Yaw so that the asset's forward axis points from (x, y) towards the camera."""
-    want = math.degrees(math.atan2(cam_world[1] - y, cam_world[0] - x))
+    """Yaw so that the asset's forward axis points from (x, y) towards the camera
+    (layout around: towards the robot axis, because the camera turns around it)."""
+    tx, ty = (0.0, 0.0) if ARGS.layout == "around" else (cam_world[0], cam_world[1])
+    want = math.degrees(math.atan2(ty - y, tx - x))
     return want - FORWARD_YAW[forward_axis]
+
+
+COLOR_NAMES = ["red", "blue", "green"]
+
+
+def around_spots(n: int):
+    """(x, y) of n people on the circle given by --around-angles / --around-radii."""
+    angs = [float(v) for v in ARGS.around_angles.split(",")]
+    rads = [float(v) for v in ARGS.around_radii.split(",")]
+    return [(round(rads[k % len(rads)] * math.cos(math.radians(angs[k % len(angs)])), 3),
+             round(rads[k % len(rads)] * math.sin(math.radians(angs[k % len(angs)])), 3)) for k in range(n)]
 
 
 def guess_forward(prim) -> str:
@@ -358,6 +421,8 @@ if ARGS.people == "characters":
     people = DEFAULT_PEOPLE
     if ARGS.people_json:
         people = [tuple(p) for p in json.load(open(ARGS.people_json))]
+    elif ARGS.layout == "around":
+        people = [(rels, sx, sy, rgb) for (rels, _, _, rgb), (sx, sy) in zip(people, around_spots(len(people)))]
     shirt_re = re.compile(ARGS.shirt_regex, re.I)
     excl_re = re.compile(ARGS.exclude_regex, re.I)
     for i, (rels, x, y, rgb) in enumerate(people):
@@ -420,7 +485,7 @@ if ARGS.people == "characters":
             log(f"person {i}: NOTHING matched --shirt-regex; see scene_inventory.json for mesh/material names")
 elif ARGS.people == "billboard":
     photos = [p for p in ARGS.billboard.split(",") if p]
-    spots = [(1.3, 0.25), (2.3, -0.75), (3.3, 0.8)]
+    spots = around_spots(3) if ARGS.layout == "around" else [(1.3, 0.25), (2.3, -0.75), (3.3, 0.8)]
     for i, photo in enumerate(photos[:len(spots)]):
         photo = os.path.abspath(photo)
         try:
@@ -494,13 +559,74 @@ if ARGS.ros:
     except Exception as e:
         log(f"ROS 2 publishing FAILED: {e!r}. Use --no-ros --save-every N and run_images.py instead.")
 
+# ---------------------------------------------------------------------------------------------- camera motion
+TARGETS = []  # (index, yaw_deg, label, distance_m) of each placed person / billboard, seen from the robot axis
+for k, (pth, info) in enumerate(inventory.items()):
+    px, py = info["position"]
+    label = COLOR_NAMES[k] if k < len(COLOR_NAMES) and not ARGS.people_json else f"person {k}"
+    TARGETS.append((k, math.degrees(math.atan2(py, px)), label, round(math.hypot(px, py), 2)))
+if MOVING and cam_xf_op is None:
+    log("camera motion needs the virtual camera (--camera virtual); keeping the camera static")
+    MOVING = False
+if ARGS.cam_motion == "sweep" and not TARGETS:
+    log("sweep: no people placed; spinning instead")
+    ARGS.cam_motion = "spin"
+
+
+class CameraMotion:
+    """Wall-clock driven yaw: sweep = hold on each person for --dwell s, turn at --turn-speed to the next."""
+
+    def __init__(self):
+        self.t0 = time.time()
+        self.k = 0
+        self.yaw = TARGETS[0][1] if TARGETS and ARGS.cam_motion == "sweep" else 0.0
+        self.phase, self.phase_t, self.from_yaw, self.to_yaw = "hold", self.t0, self.yaw, self.yaw
+        self.apply()
+        if ARGS.cam_motion == "sweep":
+            self.announce()
+
+    def announce(self):
+        k, _, label, dist = TARGETS[self.k]
+        log(f"looking at person {k} ({label}) at {dist} m")
+
+    def apply(self):
+        if cam_xf_op is not None:
+            cam_xf_op.Set(cam_matrix(self.yaw))
+        if robot_yaw_op is not None:
+            robot_yaw_op.Set(float(self.yaw))
+
+    def step(self):
+        now = time.time()
+        if ARGS.cam_motion == "spin":
+            self.yaw = (ARGS.turn_speed * (now - self.t0)) % 360.0
+        elif self.phase == "hold":
+            if now - self.phase_t >= ARGS.dwell and len(TARGETS) > 1:
+                self.k = (self.k + 1) % len(TARGETS)
+                delta = (TARGETS[self.k][1] - self.yaw) % 360.0  # always turn the same way round
+                self.phase, self.phase_t = "turn", now
+                self.from_yaw, self.to_yaw = self.yaw, self.yaw + delta
+        else:
+            dur = max((self.to_yaw - self.from_yaw) / max(ARGS.turn_speed, 1e-3), 1e-3)
+            a = min((now - self.phase_t) / dur, 1.0)
+            self.yaw = (self.from_yaw + a * (self.to_yaw - self.from_yaw)) % 360.0
+            if a >= 1.0:
+                self.yaw = TARGETS[self.k][1] % 360.0
+                self.phase, self.phase_t = "hold", now
+                self.announce()
+        self.apply()
+
+
 timeline = omni.timeline.get_timeline_interface()
 timeline.play()
-log(f"running (frames={ARGS.frames or 'until closed'}, save_every={ARGS.save_every}, out={ARGS.out})")
+log(f"running (frames={ARGS.frames or 'until closed'}, save_every={ARGS.save_every}, out={ARGS.out}, "
+    f"layout={ARGS.layout}, camera motion={ARGS.cam_motion if MOVING else 'static'})")
+motion = CameraMotion() if MOVING else None
 
 n, saved, t0 = 0, 0, time.time()
 try:
     while app.is_running():
+        if motion is not None:
+            motion.step()
         app.update()
         n += 1
         if annot is not None and n > ARGS.warmup and n % ARGS.save_every == 0:

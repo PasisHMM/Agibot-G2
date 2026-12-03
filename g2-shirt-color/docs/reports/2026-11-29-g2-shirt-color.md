@@ -508,3 +508,29 @@ value that starts with `-` as a new option. The docs had suggested exactly that 
 **Facing direction confirmed:** with `--char-forward=-y`, the people face the G2 head camera
 (checked in the `G2HeadCam` view on the lab computer). This is now the default
 (`CHAR_FORWARD_DEFAULT = "-y"`), so the option is no longer needed.
+
+## 17. Live demo worked; one-command demo with people around the robot (2026-12-03)
+
+**Confirmed on the lab computer:** the full live chain works.
+
+- The Isaac Sim 5.1 camera is published as a ROS 2 topic.
+- Our `ros2_node.py` runs in `.venv-sim` inside the container and subscribes to it.
+- An utterance on `/shirt_color/utterance` produced the spoken sentence; you reported it "worked perfectly".
+- The one earlier hiccup was that the node had not been started yet, so `ros2 topic pub` kept waiting for a subscriber.
+
+**New, as you asked:**
+
+| File | What |
+|---|---|
+| `sim/spawn_people_publish.py` | `--layout around`: the people stand on a circle around the robot. Angles 0/120/240°, radii 1.5/2.0/2.5 m; both can be changed with `--around-angles` / `--around-radii`. They face the robot's axis. In this layout three more walls close the room. `--cam-motion sweep`: the virtual head camera turns around the robot axis to each person and stays `--dwell` s (default 8; the demo uses 10), turning at `--turn-speed` 30°/s. It prints `looking at person i (color) at d m` on arrival. `--cam-motion spin` turns continuously. The robot model turns with the camera: its physics payload is unloaded so PhysX does not hold it, and an outermost `rotateZ` op is added. `--no-rotate-robot` turns this off. |
+| `sim/demo_around.sh` | One-command launcher **inside the container**. Checks first: container, Isaac Sim / ROS 2, venv and model (created or repaired if needed), DISPLAY (headless otherwise), stops our leftover processes, restarts the ROS 2 daemon. Then it starts in order, waiting for each step and failing with a clear message and the log tail: (1) Isaac Sim, up to 20 min, (2) camera topic has images, up to 60 s, (3) our node is `ready`, up to 2 min, (4) `rqt_image_view` if installed, (5) one greeting per arrival at a person, with names Anna, Max, Lena, … The answers are collected in `answers.txt`. Ctrl+C or closing the window stops everything. Results go to `outputs/demo_<time>/`. |
+| `docs/LAB_TUTORIAL.md` | New Part 5B, "One-command demo" |
+
+**Tested here:**
+
+- The camera math: yaw 0 / 90 / 120° gives the right position and viewing direction.
+- The circle positions: (1.5, 0), (−1.0, 1.73), (−1.25, −2.17).
+- The sweep state machine with a fake clock: it holds, turns the same way round, announces each person, and loops red → blue → green → red.
+- Shell and Python syntax; 54 tests passed.
+
+**Not tested:** the new scene and the launcher in Isaac Sim, because Docker on the laptop is not running, and rendering does not work there anyway. In particular, whether unloading the physics payload makes the robot turn cleanly; if it does not, use `--no-rotate-robot`. Also not tested: whether `rqt_image_view` exists in the container.
