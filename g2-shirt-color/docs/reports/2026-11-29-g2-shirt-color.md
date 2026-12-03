@@ -534,3 +534,24 @@ value that starts with `-` as a new option. The docs had suggested exactly that 
 - Shell and Python syntax; 54 tests passed.
 
 **Not tested:** the new scene and the launcher in Isaac Sim, because Docker on the laptop is not running, and rendering does not work there anyway. In particular, whether unloading the physics payload makes the robot turn cleanly; if it does not, use `--no-rotate-robot`. Also not tested: whether `rqt_image_view` exists in the container.
+
+## 18. One-click start on the lab PC (2026-12-03)
+
+New scripts for the **host** (lab Linux PC):
+
+| File | What |
+|---|---|
+| `sim/lab_start.sh` | Checks first: that it runs on the host, Docker access, the `geniesim` CLI (also in `~/.local/bin` and conda), and the Genie Sim folder. The folder is searched in this order: `GENIE_DIR`, the repo's parent folders, the running container's `/workspace` mount, `~/geniesim_workspace/genie_sim`, `~/genie_sim`. Then it runs `xhost +local:` and `geniesim docker5.1 up`. A container already running without a window is restarted with one. It waits until the container is ready, then runs `git pull --ff-only`; if that fails it continues with a message. If the repo is not inside the Genie Sim folder, it copies our code in with `copy_to_container.sh`. Finally it runs `docker exec -it … bash -lc "bash sim/demo_around.sh"` as your user, which is the same as `geniesim docker5.1 into`. Options are passed through to the demo. |
+| `sim/lab_stop.sh` | `geniesim docker5.1 down` (falls back to `docker stop`) |
+| `sim/lab_terminal.sh` | Run by the icons: runs start or stop and keeps the terminal open at the end |
+| `sim/install_desktop_shortcut.sh` | Run once: creates "G2 Shirt Color Demo" and "G2 Shirt Color Stop" `.desktop` icons on the desktop and in the app menu, for gnome-terminal, konsole, xfce4-terminal or xterm, and marks them trusted |
+| `docs/LAB_TUTORIAL.md` | New Part 5C |
+
+**Tested in WSL Ubuntu**, with a fake `gnome-terminal` and a path containing a space:
+
+- The installer writes both icons with a correct `Exec` line.
+- `lab_start.sh` stops with a clear message when Docker is missing or unreachable.
+- All scripts pass the syntax check.
+
+**Not tested on the lab PC:** the double-click itself (GNOME "Allow Launching"), the container
+restart with a window, and `docker exec -it` from an icon terminal.

@@ -372,6 +372,53 @@ Options:
 If the robot model looks wrong while turning, the camera still works. To turn only the camera, run
 the scene script by hand with `--no-rotate-robot`.
 
+## Part 5C: ONE CLICK on the lab PC desktop (HOST)
+
+After this one-time setup, a **double-click** on a desktop icon does the following:
+
+- starts the Genie Sim container with a window;
+- updates our code (`git pull`);
+- runs the one-command demo from Part 5B.
+
+**Set up the icons once.** In a normal terminal on the lab PC (prompt `sf@...`, **not** inside the
+container):
+
+```bash
+cd ~/geniesim_workspace/genie_sim/Agibot-G2 && git pull     # the copy from Part 2B
+bash g2-shirt-color/sim/install_desktop_shortcut.sh
+```
+
+This creates two icons on the desktop and in the app menu:
+
+| Icon | What it does |
+|---|---|
+| **G2 Shirt Color Demo** | opens a terminal window and runs `sim/lab_start.sh` |
+| **G2 Shirt Color Stop** | stops the container (`geniesim docker5.1 down`) |
+
+If a double-click does nothing, right-click the icon and choose **Allow Launching** (Ubuntu asks this
+once for every new icon).
+
+`lab_start.sh` checks before it starts anything:
+
+- that it runs on the host, not inside the container;
+- that Docker works;
+- that the `geniesim` command can be found;
+- where your Genie Sim folder is (it finds it automatically).
+
+It then allows windows from the container (`xhost +local:`) and starts the container with a window. If
+the container is already running **without** a window, it restarts it. Finally it runs
+`sim/demo_around.sh` inside the container.
+
+Ctrl+C in the terminal stops the demo. The container keeps running; use the **Stop** icon to stop it.
+
+The same works without icons, in a host terminal:
+
+```bash
+bash ~/geniesim_workspace/genie_sim/Agibot-G2/g2-shirt-color/sim/lab_start.sh
+bash ~/geniesim_workspace/genie_sim/Agibot-G2/g2-shirt-color/sim/lab_start.sh --dwell 15 --minutes 5
+GENIE_DIR=/other/path/genie_sim bash .../sim/lab_start.sh       # if the Genie Sim folder is found wrongly
+```
+
 ## Part 6: Stop everything (HOST)
 
 ```bash
