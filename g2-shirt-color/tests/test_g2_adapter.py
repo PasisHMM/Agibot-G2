@@ -20,6 +20,13 @@ def test_decode_jpeg_raw_and_depth():
     rgb = bgr[..., ::-1].copy()
     out = decode_color(SimpleNamespace(data=rgb.tobytes(), width=64, height=40, encoding="rgb8"))
     assert np.array_equal(out, bgr)
+    # GDK v2.1.0 style: encoding UNCOMPRESSED + color_format RGB / BGR, and PNG bytes
+    raw = SimpleNamespace(data=rgb.tobytes(), width=64, height=40, encoding="UNCOMPRESSED", color_format="RGB")
+    assert np.array_equal(decode_color(raw), bgr)
+    raw = SimpleNamespace(data=bgr.tobytes(), width=64, height=40, encoding="UNCOMPRESSED", color_format="BGR")
+    assert np.array_equal(decode_color(raw), bgr)
+    png = cv2.imencode(".png", bgr)[1].tobytes()
+    assert np.array_equal(decode_color(SimpleNamespace(data=png, width=64, height=40, encoding="PNG")), bgr)
     d = decode_depth_m(SimpleNamespace(data=np.full((4, 5), 1500, np.uint16).tobytes(), width=5, height=4))
     assert np.allclose(d, 1.5)
 

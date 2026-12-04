@@ -56,16 +56,23 @@ class G2Session:
 
 
 def decode_color(img) -> np.ndarray | None:
-    """GDK Image -> BGR. Handles JPEG bytes (what the G2 delivers) and raw rgb8/bgr8."""
+    """GDK Image -> BGR. Handles JPEG/PNG bytes (the G2 head color camera sends JPEG) and raw pixels.
+
+    Genie-02 GDK v2.1.0 manual, 5.2.4: Image.encoding is "UNCOMPRESSED" | "JPEG" | "PNG" and
+    Image.color_format is "RGB" | "BGR" | "GRAY8"; older/newer GDKs may use ROS-style "rgb8"/"bgr8".
+    """
     data = bytes(img.data)
     enc = str(getattr(img, "encoding", "")).lower()
-    if data[:2] == b"\xff\xd8" or "jpeg" in enc or "jpg" in enc:
+    fmt = str(getattr(img, "color_format", "")).lower()
+    if data[:2] == b"\xff\xd8" or data[:4] == b"\x89PNG" or enc in ("jpeg", "jpg", "png") \
+            or "jpeg" in enc or "jpg" in enc:
         return cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
     h, w = int(img.height), int(img.width)
     arr = np.frombuffer(data, np.uint8)
     if arr.size == h * w * 3:
         arr = arr.reshape(h, w, 3)
-        return cv2.cvtColor(arr, cv2.COLOR_RGB2BGR) if "rgb" in enc else arr.copy()
+        is_rgb = fmt == "rgb" or (not fmt and "rgb" in enc)
+        return cv2.cvtColor(arr, cv2.COLOR_RGB2BGR) if is_rgb else arr.copy()
     if arr.size == h * w:
         return cv2.cvtColor(arr.reshape(h, w), cv2.COLOR_GRAY2BGR)
     return cv2.imdecode(arr, cv2.IMREAD_COLOR)  # last resort: some other compressed format
@@ -78,10 +85,10 @@ def decode_depth_m(img) -> np.ndarray:
 
 
 class G2Camera:
-    def __init__(self, gdk, depth: bool = True, timeout_ms: float = 500.0, warmup_s: float = 2.0):
+    def __init__(self, gdk, depth: bool = True, timeout_ms: float = 500.0, warmup_s: float = 3.0):
         self.gdk, self.use_depth, self.timeout = gdk, depth, float(timeout_ms)
         self.cam = gdk.Camera()
-        time.sleep(warmup_s)  # DDS discovery, as in the grasp demo
+        time.sleep(warmup_s)  # GDK manual 5.2.4: wait ~3 s after creating Camera()
 
     def read(self) -> tuple[np.ndarray | None, np.ndarray | None, int]:
         """(bgr, depth_m or None, timestamp_ns). bgr is None if no frame arrived in time."""

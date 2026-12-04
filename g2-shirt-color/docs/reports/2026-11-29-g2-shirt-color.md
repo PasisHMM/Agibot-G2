@@ -555,3 +555,29 @@ New scripts for the **host** (lab Linux PC):
 
 **Not tested on the lab PC:** the double-click itself (GNOME "Allow Launching"), the container
 restart with a window, and `docker exec -it` from an icon terminal.
+
+## 19. Genie-02 GDK v2.1.0 user manual (your PDF, 2026-12-04)
+
+`Genie-02-GDK-v2.1.0.pdf` is AgiBot's developer manual for the G2 SDK (`agibot_gdk`), 48 pages, English
+with Chinese code comments. The file is not committed, because it is AgiBot's document. What it contains:
+
+| Chapter | Content |
+|---|---|
+| 3. Quick start | Network setup: Debug port, PC static IP `10.42.1.10–99`, robot `10.42.1.101`, SSH user `agi`. Two install modes: **local deployment** (on the robot, `cd app; source env.sh`) and **hybrid deployment** (on a developer PC with Ubuntu 22.04 x86_64: `curl -sSL http://10.42.1.101:8849/install.sh \| bash`). Examples via `install_example.sh` (Python, C++, ROS). |
+| 4. Use | ROS 2 **Humble**. The robot sends ROS 2 messages only when a GDK "forwarding node" runs, e.g. `ros2 launch gdk_camera camera.launch`. Python: `pip install protobuf==5.28.3`, `source ~/.cache/agibot/app/env.sh` (hybrid) or `/home/agi/app/env.sh` (local), then `import agibot_gdk`. |
+| 5.1 ROS 2 | Camera topics `/camera/head_color`, `/camera/head_depth`, `/camera/head_stereo_*`, `/camera/head_*_fisheye`, `/camera/hand_left/right` (`sensor_msgs/Image`). Also controller, IMU and lidar nodes. |
+| 5.2 Python | `RobotBody`, `MotionControl` (incl. `joint_control_request`: joint names, positions, velocities), `Imu`, `Lidar`, **`Camera`** (`get_latest_image`, `get_nearest_image`, `get_image_shape`, `get_image_fps`, `get_image_latency`), `Slam`, `Pnc`, `Map` |
+| 5.3 C++ | The same interfaces for C++ |
+
+**What it means for our project:**
+
+1. **Camera: confirmed.** Our way of reading the head camera (`Camera()` → `get_latest_image(CameraType.kHeadColor, timeout)`, depth via `kHeadDepth`) is exactly the documented API.
+   - **Fix made:** the manual says the `Image` has `encoding` = `UNCOMPRESSED`/`JPEG`/`PNG` and a separate `color_format` = `RGB`/`BGR`/`GRAY8`. Our decoder judged RGB vs BGR only from `encoding`. For an `UNCOMPRESSED` + `RGB` image it would have **swapped red and blue**, which is fatal for a color detector.
+   - `g2_adapter.decode_color` now uses `color_format` and also handles PNG. There are 3 new test cases.
+   - The camera start-up wait is now 3 s, as the manual recommends; it was 2 s.
+2. **Hybrid deployment is a way around "can't run code on the robot".** The GDK can be installed on a PC that is connected to the robot's Debug port by cable. `g2_app.py --source g2` could then run on that PC: our code unchanged, with the camera coming over the network. The manual names Ubuntu 22.04 x86_64. This is good for testing; the final goal stays "standalone on the robot".
+3. **ROS 2 route on the real robot:** after `ros2 launch gdk_camera camera.launch`, the head camera is the topic `/camera/head_color`. Our `ros2_node.py` can then be used unchanged with `-p image_topic:=/camera/head_color`. Caveat: the robot uses ROS 2 Humble and our node is tested on Jazzy, and messages across ROS distros are not guaranteed to work. Running the node with Humble, or on the robot itself, is the safe way.
+4. **No speech in this GDK version.** v2.1.0 has **no `Interaction` class** (no `play_tts` / `get_asr_text`). Those come from the robotfaq API page, which describes a newer GDK; the grasp demo uses GDK v3.38. If your robot runs a GDK this old, the robot cannot speak through our code, and the agreed fallback (text on the browser page) applies. `robot/check_robot.py` shows which classes the installed GDK has.
+5. **Turning the real robot's head:** `MotionControl.joint_control_request` can move joints, including head or waist, by name. That would let the real robot "look around" like in the simulation. Not implemented: moving the robot is a safety-relevant step, and the joint names have to be read from the robot first (`RobotBody().get_state(...)`).
+
+Tests: 54 passed (the adapter tests now include the v2.1.0 image formats).
