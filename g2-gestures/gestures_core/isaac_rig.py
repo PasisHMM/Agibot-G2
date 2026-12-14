@@ -152,3 +152,4 @@ class Rig:
         vals = [float(targets[n]) for n in targets if n in self.index]
         self.single.apply_action(ArticulationAction(joint_positions=np.array(vals, dtype=np.float32),
                                                     joint_indices=np.array(idx, dtype=np.int32)))
+

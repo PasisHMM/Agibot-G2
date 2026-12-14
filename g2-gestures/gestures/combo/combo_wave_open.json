@@ -1,0 +1,17 @@
+{
+ "name": "combo_wave_open",
+ "model": "combo",
+ "description": "Wave with the right arm and an open hand.",
+ "source": "experimental",
+ "status": "unverified_in_sim",
+ "parts": [
+  {
+   "gesture": "arm_wave",
+   "side": "right"
+  },
+  {
+   "gesture": "open",
+   "side": "right"
+  }
+ ]
+}

@@ -1,0 +1,8 @@
+{
+ "name": "combo_home",
+ "model": "combo",
+ "description": "Return both arms and hands to the start configuration (arms: measured start pose, hands: open).",
+ "source": "experimental",
+ "status": "unverified_in_sim",
+ "action": "reset"
+}

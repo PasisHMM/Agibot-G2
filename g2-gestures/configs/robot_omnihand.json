@@ -1,0 +1,29 @@
+{
+ "about": "G2 + two OmniHand Pro 2025 assembly settings. Edit here (or pass --config another.json); no Python edits needed.",
+ "units": {
+  "translation": "metres, in the wrist link frame",
+  "rotation_rpy_deg": "degrees, URDF-style roll-pitch-yaw: rotation about the wrist link's fixed X, then Y, then Z axis"
+ },
+ "robot_asset": "/geniesim_assets/robot/G2_omnipicker/robot_fix.usda",
+ "complete_asset": "",
+ "articulation": "single",
+ "remove_grippers": true,
+ "gripper_name_regex": "gripper|picker",
+ "filter_hand_wrist_collisions": true,
+ "hands": {
+  "left": {
+   "asset": "",
+   "wrist_link": "auto",
+   "translation": [0.0, 0.0, 0.0],
+   "rotation_rpy_deg": [0.0, 0.0, 90.0],
+   "status": "EXPERIMENTAL default: same mount rotation as the official G2 grippers on arm_l_end_link (rpy 0 0 pi/2 in genie_sim_robot_model G2.gripper.urdf.xacro); not verified for OmniHand Pro 2025"
+  },
+  "right": {
+   "asset": "",
+   "wrist_link": "auto",
+   "translation": [0.0, 0.0, 0.0],
+   "rotation_rpy_deg": [0.0, 0.0, 90.0],
+   "status": "EXPERIMENTAL default: same mount rotation as the official G2 grippers on arm_r_end_link; not verified for OmniHand Pro 2025"
+  }
+ }
+}

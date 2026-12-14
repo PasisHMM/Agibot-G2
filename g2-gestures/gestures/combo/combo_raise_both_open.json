@@ -1,0 +1,26 @@
+{
+ "name": "combo_raise_both_open",
+ "model": "combo",
+ "description": "Raise both arms with open palms. The LEFT arm needs a left-arm gesture: no verified left-arm values exist, so create 'arm_raise_hand_left' with the left-arm sliders (Save pose) first.",
+ "source": "experimental",
+ "status": "unverified_in_sim",
+ "parts": [
+  {
+   "gesture": "arm_raise_hand",
+   "side": "right"
+  },
+  {
+   "gesture": "open",
+   "side": "right"
+  },
+  {
+   "gesture": "arm_raise_hand_left",
+   "side": "left",
+   "hint": "capture it with the left-arm sliders: Save pose -> name arm_raise_hand_left"
+  },
+  {
+   "gesture": "open",
+   "side": "left"
+  }
+ ]
+}

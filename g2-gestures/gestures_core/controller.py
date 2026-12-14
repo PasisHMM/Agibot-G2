@@ -71,7 +71,10 @@ class GestureController:
         self.initial: dict = {}
 
     # ------------------------------------------------------------ helpers
-    def part(self, kind: str) -> Part | None:
+    def part(self, kind: str, side: str | None = None) -> Part | None:
+        """First part of that kind, or exactly kind:side (robot with two hands / two arms)."""
+        if side:
+            return self.parts.get(f"{kind}:{side}")
         return next((p for k, p in self.parts.items() if k.startswith(kind)), None)
 
     def init_from(self, dof_positions: dict) -> None:
@@ -82,11 +85,12 @@ class GestureController:
             self.initial[k] = dict(self.targets[k])
 
     # ------------------------------------------------------------ commands
-    def play(self, g: Gesture, now: float, extra_hand: Gesture | None = None) -> list[str]:
+    def play(self, g: Gesture, now: float, extra_hand: Gesture | None = None, side: str | None = None) -> list[str]:
         kind = "hand" if g.model == "omnihand_pro_2025" else "arm"
-        p = self.part(kind)
+        p = self.part(kind, side)
         if p is None:
-            raise GestureError(f"no {kind} joints of model {g.model} in the loaded asset: gesture {g.name} unsupported")
+            where = f"{kind}:{side}" if side else kind
+            raise GestureError(f"no {where} joints of model {g.model} in the loaded asset: gesture {g.name} unsupported")
         limits = {n: p.limits[n] for n in p.joints}
         issues = validate(g, p.model, p.side, limits)
         unsupported = [n for k in side_keyframes(g, p.model, p.side) for n in k.joints if n in p.missing]
@@ -98,8 +102,8 @@ class GestureController:
         self.frozen = False
         self.traj[key] = (Trajectory(self.targets[key], side_keyframes(g, p.model, p.side), p.velocity(), self.speed), now)
         msgs = [f"playing {g.name} on {key} ({self.traj[key][0].duration:.1f} s, source {g.source}, status {g.status})"]
-        if extra_hand is not None and self.part("hand") is not None:
-            msgs += self.play(extra_hand, now)
+        if extra_hand is not None and self.part("hand", p.side if side else None) is not None:
+            msgs += self.play(extra_hand, now, side=p.side if side else None)
         elif g.hand_gesture and self.part("hand") is None:
             msgs.append(f"(hand gesture {g.hand_gesture} skipped: no OmniHand joints in this asset)")
         self.log += msgs
@@ -109,8 +113,8 @@ class GestureController:
         self.traj.clear()
         self.test = None
 
-    def set_joint(self, neutral: str, value: float, kind: str = "hand") -> float:
-        p = self.part(kind)
+    def set_joint(self, neutral: str, value: float, kind: str = "hand", side: str | None = None) -> float:
+        p = self.part(kind, side)
         if p is None or neutral not in p.limits:
             raise GestureError(f"unknown {kind} joint {neutral!r}")
         key = f"{p.kind}:{p.side}"
@@ -128,30 +132,35 @@ class GestureController:
                                          self.speed), now)
         self.frozen = False
 
-    def capture(self, dof_positions: dict, kind: str = "hand") -> dict:
-        p = self.part(kind)
+    def capture(self, dof_positions: dict, kind: str = "hand", side: str | None = None) -> dict:
+        p = self.part(kind, side)
         if p is None:
             raise GestureError(f"no {kind} in this asset")
         return clamp(p.measured(dof_positions), p.limits)
 
-    def capture_gesture(self, name: str, dof_positions: dict, kind: str = "hand", description: str = "") -> Gesture:
-        p = self.part(kind)
-        return gesture_from_pose(name, self.capture(dof_positions, kind), p.side, p.model, description)
+    def capture_gesture(self, name: str, dof_positions: dict, kind: str = "hand", description: str = "",
+                        side: str | None = None) -> Gesture:
+        p = self.part(kind, side)
+        if p is None:
+            raise GestureError(f"no {kind} {side or ''} in this asset")
+        return gesture_from_pose(name, self.capture(dof_positions, kind, side), p.side, p.model, description)
 
-    def add_keyframe(self, dof_positions: dict, kind: str = "hand") -> int:
-        self.keyframes.append(self.capture(dof_positions, kind))
+    def add_keyframe(self, dof_positions: dict, kind: str = "hand", side: str | None = None) -> int:
+        self.keyframes.append(self.capture(dof_positions, kind, side))
         return len(self.keyframes)
 
-    def keyframe_gesture(self, name: str, duration_s: float, kind: str = "hand", hold_s: float = 0.0) -> Gesture:
+    def keyframe_gesture(self, name: str, duration_s: float, kind: str = "hand", hold_s: float = 0.0,
+                         side: str | None = None) -> Gesture:
         if len(self.keyframes) < 1:
             raise GestureError("no keyframes captured")
-        p = self.part(kind)
+        p = self.part(kind, side)
         n = len(self.keyframes)
         return sequence_from_keyframes(name, self.keyframes, p.side, p.model, [duration_s] * n, [hold_s] * n)
 
     # ------------------------------------------------------------ joint test
-    def start_test(self, dof_positions: dict, now: float, fraction: float = 0.25, kind: str = "hand") -> list[dict]:
-        p = self.part(kind)
+    def start_test(self, dof_positions: dict, now: float, fraction: float = 0.25, kind: str = "hand",
+                   side: str | None = None) -> list[dict]:
+        p = self.part(kind, side)
         if p is None:
             raise GestureError(f"no {kind} joints to test")
         key = f"{p.kind}:{p.side}"

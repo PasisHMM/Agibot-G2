@@ -1,0 +1,17 @@
+{
+ "name": "combo_point_right",
+ "model": "combo",
+ "description": "Point with the right arm and the right index finger.",
+ "source": "experimental",
+ "status": "unverified_in_sim",
+ "parts": [
+  {
+   "gesture": "arm_point",
+   "side": "right"
+  },
+  {
+   "gesture": "pointing",
+   "side": "right"
+  }
+ ]
+}

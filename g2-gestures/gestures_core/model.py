@@ -40,7 +40,7 @@ class HandModel:
 
     def split(self, joint_name: str):
         """'R_index_mcp_joint' -> ('right', 'index_mcp'); also accepts asset paths ending in that name."""
-        leaf = joint_name.split("/")[-1]
+        leaf = joint_name.split("/")[-1].split("|")[-1]      # also "articulation|joint" qualified ids
         for side in SIDES:
             pre, suf = self.data["name_pattern"][side].split("{name}")
             if leaf.startswith(pre) and leaf.endswith(suf):
@@ -101,7 +101,7 @@ class ArmModel:
             raise ModelError(f"no {side} arm joint {neutral!r}") from e
 
     def split(self, joint_name: str):
-        leaf = joint_name.split("/")[-1]
+        leaf = joint_name.split("/")[-1].split("|")[-1]
         for side, joints in self.arms.items():
             for n, j in joints.items():
                 if j["name"] == leaf:

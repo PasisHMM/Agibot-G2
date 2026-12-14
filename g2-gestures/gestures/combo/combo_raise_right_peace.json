@@ -1,0 +1,17 @@
+{
+ "name": "combo_raise_right_peace",
+ "model": "combo",
+ "description": "Raise the right arm and show a peace sign.",
+ "source": "experimental",
+ "status": "unverified_in_sim",
+ "parts": [
+  {
+   "gesture": "arm_raise_hand",
+   "side": "right"
+  },
+  {
+   "gesture": "peace",
+   "side": "right"
+  }
+ ]
+}
