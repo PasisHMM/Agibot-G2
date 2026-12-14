@@ -13,6 +13,7 @@ SF09 "Unboxing Humanoid Robot", Smart Factory, OTH Amberg-Weiden.
 
 **Isaac Sim + YOLO + local Llama demo** (scenes, camera control, perception schema, Llama bridge, dashboard,
 one-command start `sim/demo_full.sh`): see [docs/ISAAC_SIM_LLAMA_LAB_TUTORIAL.md](docs/ISAAC_SIM_LLAMA_LAB_TUTORIAL.md).
+Camera types and controls: [docs/ISAAC_SIM_CAMERA_TUTORIAL.md](docs/ISAAC_SIM_CAMERA_TUTORIAL.md).
 
 ## How it works ("YOLO + our module")
 
