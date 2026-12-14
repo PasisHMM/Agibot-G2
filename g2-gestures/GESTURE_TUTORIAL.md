@@ -1,5 +1,7 @@
 # OmniHand Pro 2025 (O12) and AGIBOT G2 gestures in Isaac Sim — lab tutorial
 
+Complete G2 with two OmniHand Pro 2025 hands: see [ROBOT_OMNIHAND_TUTORIAL.md](ROBOT_OMNIHAND_TUTORIAL.md).
+
 Independent of the shirt-color / YOLO / Llama demo (`g2-shirt-color/`). **Simulation only**: nothing here connects to
 the physical G2 or a real OmniHand; no YOLO, Llama, GDK or ROS 2 is used.
 
