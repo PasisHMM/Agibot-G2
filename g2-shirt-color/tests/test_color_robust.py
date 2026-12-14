@@ -68,3 +68,70 @@ def test_shadowed_red_shirt_stays_red():
     shade = solid((110, 10, 14), 800, noise=4)  # same fabric in shadow
     r = classify_pixels(np.vstack([lit, shade]), C, min_pixels=150)
     assert r["base_color"] == "red" and not r["unknown"]
+
+
+# ---------------------------------------------------------------- dark chromatic clothing vs genuine black
+# Labeled pixel colors (RGB) of dark garments as measured in underexposed real frames (2026-12-14 diagnostics:
+# dark red tunic ~ (47, 15, 17), brown apron, green hood ~ (24, 28, 17)) and of black fabric with sensor noise.
+import pytest  # noqa: E402
+
+from g2_shirt_color import ShirtColorYOLO  # noqa: E402
+from g2_shirt_color.color import exposure_gain  # noqa: E402
+
+
+@pytest.mark.parametrize("rgb,base", [
+    ((20, 25, 48), "blue"),      # navy
+    ((47, 15, 17), "red"),       # dark red (measured)
+    ((18, 46, 22), "green"),     # dark green
+    ((45, 28, 14), "brown"),     # dark brown leather
+    ((55, 18, 50), "purple"),    # dark purple
+])
+def test_dark_chromatic_keeps_hue(rgb, base):
+    r = classify_pixels(solid(rgb, noise=2), C, min_pixels=150)
+    assert r["base_color"] == base and r["upper_color"].startswith(("dark ", base)), r["upper_color"]
+
+
+@pytest.mark.parametrize("rgb,noise", [((8, 8, 9), 3), ((18, 18, 20), 3), ((30, 30, 33), 4), ((14, 13, 18), 4),
+                                       ((40, 38, 42), 3)])
+def test_genuine_black_stays_black(rgb, noise):
+    r = classify_pixels(solid(rgb, noise=noise, seed=3), C, min_pixels=150)
+    assert r["base_color"] == "black", r["shares"]
+
+
+def test_very_dark_noise_never_colored():
+    # below dark_v_min every pixel is black, whatever the noisy hue
+    r = classify_pixels(solid((6, 3, 12), noise=3), C, min_pixels=150)
+    assert r["base_color"] == "black"
+
+
+def _scene(bg, shirt):
+    frame = np.zeros((400, 640, 3), np.uint8)
+    frame[:] = bg[::-1]
+    frame[100:300, 100:200] = shirt[::-1]
+    k = np.zeros((17, 3), np.float32)
+    k[[0, 1, 2]] = [(150, 60, 0.9), (145, 55, 0.9), (155, 55, 0.9)]
+    k[5], k[6], k[11], k[12] = (195, 100, 0.9), (105, 100, 0.9), (190, 300, 0.9), (110, 300, 0.9)
+    return frame, [{"box": [90, 40, 210, 390], "conf": 0.9, "kpts": k, "track_id": 1}]
+
+
+@pytest.mark.parametrize("bg,shirt,base", [
+    ((28, 26, 24), (30, 9, 10), "red"),      # underexposed scene, dark red: exposure gain + dark-chroma rule
+    ((28, 26, 24), (12, 15, 30), "blue"),    # underexposed scene, navy
+    ((28, 26, 24), (6, 6, 7), "black"),      # underexposed scene, black stays black (dark relative to scene)
+    ((170, 165, 160), (18, 18, 20), "black"),  # normal exposure, black
+    ((170, 165, 160), (22, 26, 52), "blue"),   # normal exposure, navy
+])
+def test_pipeline_exposure_dark_vs_black(bg, shirt, base):
+    from g2_shirt_color import load_config as lc
+    sc = ShirtColorYOLO(lc(), load_model=False)
+    frame, dets = _scene(bg, shirt)
+    p = sc.analyze_detections(frame, dets)["persons"][0]
+    assert p["base_color"] == base, (p["upper_color"], p["shares"])
+
+
+def test_exposure_gain_never_darkens_and_is_capped():
+    bright = np.full((40, 40, 3), 200, np.uint8)
+    dark = np.full((40, 40, 3), 10, np.uint8)
+    assert exposure_gain(bright, 140, 4.0) == 1.0
+    assert exposure_gain(dark, 140, 4.0) == 4.0
+    assert exposure_gain(np.zeros((40, 40, 3), np.uint8), 140, 4.0) == 1.0

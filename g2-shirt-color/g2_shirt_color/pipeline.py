@@ -10,7 +10,7 @@ from collections import Counter
 import cv2
 import numpy as np
 
-from .color import PATTERN, UNKNOWN, apply_gains, classify_pixels, filter_pixels, wb_gains
+from .color import PATTERN, UNKNOWN, apply_gains, classify_pixels, exposure_gain, filter_pixels, wb_gains
 from .config import load_config, resolve_path
 from .dialogue import make_sentence
 from .selection import select_target
@@ -105,6 +105,12 @@ class ShirtColorYOLO:
                 bg[max(0, y1):y2, max(0, x1):x2] = 0
             use_bg = bg[::4, ::4].mean() > 255 * 0.05
             gains = wb_gains(frame_bgr, cfg["filters"]["wb_max_gain"], bg if use_bg else None)
+        exp_gain = 1.0
+        if cfg["filters"].get("exposure_norm") and dets:
+            exp_gain = exposure_gain(frame_bgr, cfg["filters"].get("exposure_target_v", 140),
+                                     cfg["filters"].get("exposure_max_gain", 4.0))
+            if exp_gain > 1.0:
+                gains = (np.ones(3) if gains is None else np.asarray(gains)) * exp_gain
         t_color += time.perf_counter() - t0
 
         if depth is not None and depth.shape[:2] != (h, w):
@@ -189,6 +195,7 @@ class ShirtColorYOLO:
             "sentence": make_sentence(None if target is None else persons[target], name),
             "image_size": [w, h],
             "timings_ms": {"torso": round(t_torso * 1000, 2), "color": round(t_color * 1000, 2)},
+            "exposure_gain": round(exp_gain, 3),
         }
 
     # ---------------------------------------------------------------- public API

@@ -30,6 +30,11 @@ def label_pixels(bgr: np.ndarray, c: dict) -> tuple[np.ndarray, np.ndarray]:
     lab = np.full(len(hsv), -1, dtype=np.int32)
 
     black = v < c["v_black"]
+    # dark but clearly colored (navy, dark red, dark green): absolute chroma max-min over the noise level
+    dcm = c.get("dark_chroma_min")
+    if dcm:
+        rng = bgr.reshape(-1, 3).max(axis=1).astype(np.int32) - bgr.reshape(-1, 3).min(axis=1).astype(np.int32)
+        black &= ~((rng >= dcm) & (v >= c.get("dark_v_min", 20)))
     # HSV saturation is unreliable on dull / dark pixels: low chroma (s*v/255) counts as achromatic too
     chroma = s * v / 255.0
     achrom = ~black & ((s < c["s_achromatic"]) | (chroma < c.get("chroma_min", 0)))
@@ -188,6 +193,21 @@ def apply_gains(pixels_bgr: np.ndarray, gains: np.ndarray | None) -> np.ndarray:
     if gains is None:
         return pixels_bgr
     return np.clip(pixels_bgr.astype(np.float32) * gains, 0, 255).astype(np.uint8)
+
+
+def exposure_gain(frame_bgr: np.ndarray, target_v: float, max_gain: float, percentile: float = 75.0,
+                  step: int = 4) -> float:
+    """Scene-relative exposure correction (like a camera's auto exposure): gain that brings the frame's
+    `percentile` brightness (V = max channel) to `target_v`. Never darkens (>= 1), capped at max_gain.
+
+    Underexposed frames otherwise push every dark-but-colored garment below v_black ("black").
+    A genuinely black garment stays black: it is dark RELATIVE to the scene as well.
+    """
+    v = frame_bgr[::step, ::step].max(axis=2)
+    ref = float(np.percentile(v, percentile))
+    if ref <= 1.0:
+        return 1.0
+    return float(np.clip(target_v / ref, 1.0, max_gain))
 
 
 def white_balance(frame_bgr: np.ndarray, max_gain: float, mask: np.ndarray | None = None) -> np.ndarray:

@@ -26,6 +26,9 @@ torso:
 filters:
   white_balance: true            # gray-world correction, gains computed from background pixels
   wb_max_gain: 1.4
+  exposure_norm: true            # scale torso pixels so the frame's 75th-percentile brightness reaches the target
+  exposure_target_v: 140         # (underexposed frames made every dark garment "black"); never darkens
+  exposure_max_gain: 4.0
   skin_mask: false               # drop skin-colored pixels (off: also removes beige/orange shirts)
   shadow_mask: false             # drop very dark pixels (off: also removes black shirts)
   shadow_v: 30
@@ -66,6 +69,8 @@ color:
   dominance_margin: 0.4          # color_confidence: margin over the 2nd color that counts as fully dominant
   unknown_conf: 0.25             # color_confidence below -> "unknown" (no overconfident guesses)
   unknown_min_pixels: 40         # fewer torso pixels -> "unknown"
+  dark_chroma_min: 16            # dark pixel (v < v_black) with max-min channel spread >= 16 keeps its hue
+  dark_v_min: 20                 # (navy / dark red / dark green); below dark_v_min it is always black (noise)
 
 selection:
   facing_kpt_conf: 0.5           # nose + both eyes above this -> person faces the robot
