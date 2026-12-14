@@ -5,6 +5,7 @@
 #   bash sim/lab_start.sh                 # what the desktop icon runs
 #   bash sim/lab_start.sh --headless      # no Isaac Sim window
 #   bash sim/lab_start.sh --no-pull       # do not update our code from GitHub
+#   bash sim/lab_start.sh --container-only   # only start the Genie Sim container, run no demo
 #   bash sim/lab_start.sh --demo full --scene basic   # Isaac Sim + YOLO + Llama demo (sim/demo_full.sh)
 #   other options are passed on to the demo script (e.g. --dwell 15 --minutes 5)
 #
@@ -14,14 +15,15 @@
 
 HERE="$(cd "$(dirname "$0")/.." && pwd)"          # .../g2-shirt-color
 CONTAINER=${CONTAINER:-geniesim3}
-PULL=1; GUI=1; DEMO_ARGS=(); DEMO=demo_around.sh
+PULL=1; GUI=1; DEMO_ARGS=(); DEMO=demo_around.sh; ONLY_CONTAINER=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --no-pull) PULL=0;;
+    --container-only) ONLY_CONTAINER=1;;
     --demo) case "$2" in full) DEMO=demo_full.sh;; around) DEMO=demo_around.sh;;
               *) echo "--demo must be full or around"; exit 2;; esac; shift;;
     --headless) GUI=0; DEMO_ARGS+=("$1");;
-    -h|--help) sed -n '2,14p' "$0"; exit 0;;
+    -h|--help) sed -n '2,15p' "$0"; exit 0;;
     *) DEMO_ARGS+=("$(printf '%q' "$1")");;
   esac
   shift
@@ -60,6 +62,13 @@ if [ -n "$RUNNING" ] && [ "$GUI" = 1 ] && [ -z "$(docker exec "$CONTAINER" print
   (cd "$GENIE" && "$GENIESIM" docker5.1 down) || fail "could not stop the container"
   RUNNING=""
 fi
+if [ -z "$RUNNING" ] && docker ps -a --filter "name=^${CONTAINER}$" --format '{{.Names}}' | grep -qx "$CONTAINER"; then
+  # stopped (exited / created / dead) container left from an earlier run or a reboot:
+  # 'geniesim docker5.1 up' refuses to start while it exists, so remove it first
+  say "container $CONTAINER exists but is stopped ($(docker inspect -f '{{.State.Status}}' "$CONTAINER")) -> removing it (geniesim docker5.1 down)"
+  (cd "$GENIE" && "$GENIESIM" docker5.1 down) || docker rm "$CONTAINER" >/dev/null \
+    || fail "could not remove the stopped container $CONTAINER (try: docker rm $CONTAINER)"
+fi
 if [ -z "$RUNNING" ]; then
   say "starting the Genie Sim container (this can take a minute) ..."
   UP_ARGS=(); [ "$GUI" = 0 ] && UP_ARGS=(--headless)
@@ -72,6 +81,7 @@ done
 docker ps --filter "name=^${CONTAINER}$" --format '{{.Names}}' | grep -qx "$CONTAINER" \
   || fail "container $CONTAINER is not running after start"
 say "container $CONTAINER is up"
+[ "$ONLY_CONTAINER" = 1 ] && exit 0
 
 # ------------------------------------------------------------------ 3. our code inside the container
 if [ "$PULL" = 1 ] && [ -d "$HERE/../.git" ]; then

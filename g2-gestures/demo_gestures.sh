@@ -65,8 +65,15 @@ fi
 # ------------------------------------------------------------------ HOST: run inside the container
 if [ ! -d /isaac-sim ]; then
   command -v docker >/dev/null || fail "docker not found (run this on the lab PC or inside the Genie Sim container)"
-  docker ps --format '{{.Names}}' | grep -qx "$CONTAINER" || fail "container $CONTAINER is not running.
+  if ! docker ps --format '{{.Names}}' | grep -qx "$CONTAINER"; then
+    # start the Genie Sim container (removes a stopped one first) with the shared lab helper
+    START="$HERE/../g2-shirt-color/sim/lab_start.sh"
+    [ -f "$START" ] || fail "container $CONTAINER is not running.
        Start it in your Genie Sim folder:  geniesim docker5.1 up      (with a window), then rerun this command."
+    say "container $CONTAINER is not running -> starting it"
+    SA=(--no-pull --container-only); [ "$HEADLESS" = 1 ] && SA+=(--headless)
+    CONTAINER="$CONTAINER" bash "$START" "${SA[@]}" || fail "could not start the container $CONTAINER"
+  fi
   GENIE=$(docker inspect "$CONTAINER" --format '{{range .Mounts}}{{if eq .Destination "/workspace"}}{{.Source}}{{end}}{{end}}')
   [ -n "$GENIE" ] && [ -d "$GENIE" ] || fail "cannot find the host folder mounted at /workspace in $CONTAINER"
   case "$HERE/" in
