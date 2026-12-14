@@ -65,6 +65,16 @@ specific to the scene.
 
 **Checked:** 596 results in 20 s on the real camera; it recovered after a forced 8 s pause. Confirmed after a restart.
 
+**Update (`07449e3`): re-subscribing is not enough.** After ~43 min of a later run, the node stopped receiving
+camera frames again. The topic still reached other processes at ~50 Hz, but 75 re-subscribes in the stuck process got
+nothing: its DDS connection itself stopped receiving. A fresh process always receives frames. Now, after
+`stall_restart_after` (default 2) failed re-subscribes (~15 s), the node **restarts itself**:
+- It uses `os.execv`: same pid, arguments and log files, but a fresh ROS 2 connection.
+- `yolo.log` shows `camera frames did not come back ... -> restarting the YOLO node`.
+
+Test: 22 s camera pause → re-subscribe ×2 → restart → 283 results after the pause. The hang is rare and random: 6 of 6
+fresh starts on a continuous stream had none. Its exact cause in rclpy / Cyclone DDS is not found yet.
+
 ## 3. Manual camera snapped back to 0°
 
 **Cause:** `sim/spawn_people_publish.py` rewrote the camera pose every frame from its own yaw (0°), overwriting
@@ -127,6 +137,38 @@ ollama list                                        # -> llama3.3:70b  a6eb4748fd
     `--llm-cpu`.
 - **Sim:** still ~131–137 fps. **YOLO:** on `cuda:0`, ~28–30 results/s.
 
+## 5. Greeting rule and Llama speed
+
+### Greeting (`6bcb5e1`)
+
+"Hello, my name is X" or "Hello, I am X" (also "Hi" / "Hey", any letter case) gets exactly:
+
+> Nice to meet you X, You have a nice _color_ shirt!
+
+- **Only when YOLO is running and sending current data** (observation not older than `stale_after_s`, 3 s) with a
+  measured shirt color.
+- **Whose color:** with one visible person, that person; with several, YOLO's selected target.
+- **Otherwise:** no YOLO data, old data, unknown color or unclear speaker → Llama answers normally (e.g. "I have no
+  current visual observations ...").
+- **Not written by Llama:** the bridge fills the sentence in from the YOLO data. That guarantees the exact wording and
+  takes 0 ms instead of ~5 s.
+  - `llm.log` shows `ROBOT (GREETING 0 ms): ...`; `conversations.jsonl` has `"meta": {"rule": "greeting"}`.
+  - Switch off with `greeting_template: false` in `configs/llm.yaml` (then Llama answers greetings too).
+- **Live test:** YOLO saw one person in green → "Nice to meet you Mike, You have a nice green shirt!".
+
+### Is Ollama on the GPU?
+
+Yes: `llama-server` holds ~41.5 GB of GPU memory. With `num_ctx: 4096`, `ollama ps` showed `3%/97% CPU/GPU`; with the
+new `num_ctx: 3072` it shows `100% GPU`. Speed only went from 9.4 to 10.4 tokens/s, because the main brake is that the
+GPU is shared with Isaac Sim, which renders as fast as it can (~100–130 fps, GPU ~70% busy).
+
+Options to try:
+- `demo_full.sh --max-fps 60`: new, off by default. Less GPU time for the sim, but the camera topic then runs at
+  about half the sim rate, so YOLO gets fewer frames. Not measured yet.
+- A smaller model, e.g. `--model llama3.1:8b`: many times faster, weaker answers.
+
+Typical answer time with llama3.3:70b: 3–6 s for one or two sentences.
+
 ## Commits (local `main`, not yet on GitHub)
 
 | Commit | What |
@@ -137,7 +179,10 @@ ollama list                                        # -> llama3.3:70b  a6eb4748fd
 | `7d1df5e` | Sim: keep the head camera where it is dragged in the viewport |
 | `aaeaf0f` | Report: lab PC launch fixes (earlier report, without Ollama) |
 | `85ad187` | LLM: lab PC uses llama3.3:70b from the host Ollama service; 120 s timeout |
-| (this file) | Report: lab PC progress with Ollama |
+| `2d06777` | Report: lab PC progress with Ollama |
+| `6bcb5e1` | LLM: fixed greeting from YOLO; num_ctx 3072 (100% GPU) |
+| `07449e3` | YOLO node restarts itself when camera frames do not come back; optional `--max-fps` |
+| (next) | Report update (this section) |
 
 ## How to push
 
