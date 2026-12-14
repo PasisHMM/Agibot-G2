@@ -14,6 +14,7 @@ import os
 
 import numpy as np
 import omni.kit.app
+import omni.kit.commands
 import omni.usd
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics
 
@@ -31,7 +32,6 @@ def import_urdf(path: str, fix_base: bool = True) -> str:
                 break
         except Exception:
             continue
-    import omni.kit.commands
     ok, cfg = omni.kit.commands.execute("URDFCreateImportConfig")
     if not ok or cfg is None:
         raise RuntimeError("URDFCreateImportConfig not available in this Isaac Sim. Import the URDF in the GUI "

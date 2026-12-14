@@ -342,7 +342,7 @@ try:
     while app.is_running():
         now = time.time()
         pos = rig.positions()
-        if state.pop("start_gesture", None) and now - t_start > 1.0:
+        if now - t_start > 1.0 and state.pop("start_gesture", None):  # wait 1 s, then play once
             log(play(A.gesture))
         if state.pop("start_test", None):
             handle("test")
