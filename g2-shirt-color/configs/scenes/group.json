@@ -1,0 +1,13 @@
+{
+  "name": "group",
+  "description": "Five people in front of the robot, all inside the camera view at once (camera static at 0 deg). Tests multi-person detection and target selection.",
+  "lighting": "default",
+  "camera": {"mode": "static", "yaw_deg": 0, "pitch_down_deg": 12},
+  "people": [
+    {"color": "red",    "distance_m": 2.2, "angle_deg": -24, "facing": "camera"},
+    {"color": "blue",   "distance_m": 3.0, "angle_deg": -8,  "facing": "camera"},
+    {"color": "green",  "distance_m": 2.0, "angle_deg": 8,   "facing": "camera"},
+    {"color": "yellow", "distance_m": 2.8, "angle_deg": 24,  "facing": "camera"},
+    {"color": "purple", "distance_m": 1.7, "angle_deg": 32,  "facing": "camera"}
+  ]
+}

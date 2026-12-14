@@ -5,7 +5,8 @@
 #   bash sim/lab_start.sh                 # what the desktop icon runs
 #   bash sim/lab_start.sh --headless      # no Isaac Sim window
 #   bash sim/lab_start.sh --no-pull       # do not update our code from GitHub
-#   other options are passed on to demo_around.sh (e.g. --dwell 15 --minutes 5)
+#   bash sim/lab_start.sh --demo full --scene basic   # Isaac Sim + YOLO + Llama demo (sim/demo_full.sh)
+#   other options are passed on to the demo script (e.g. --dwell 15 --minutes 5)
 #
 # Genie Sim folder: found automatically (this repo inside it, or the running container's /workspace,
 # or ~/geniesim_workspace/genie_sim); override with  GENIE_DIR=/path/to/genie_sim bash sim/lab_start.sh
@@ -13,14 +14,17 @@
 
 HERE="$(cd "$(dirname "$0")/.." && pwd)"          # .../g2-shirt-color
 CONTAINER=${CONTAINER:-geniesim3}
-PULL=1; GUI=1; DEMO_ARGS=()
-for a in "$@"; do
-  case "$a" in
+PULL=1; GUI=1; DEMO_ARGS=(); DEMO=demo_around.sh
+while [ $# -gt 0 ]; do
+  case "$1" in
     --no-pull) PULL=0;;
-    --headless) GUI=0; DEMO_ARGS+=("$a");;
-    -h|--help) sed -n '2,13p' "$0"; exit 0;;
-    *) DEMO_ARGS+=("$a");;
+    --demo) case "$2" in full) DEMO=demo_full.sh;; around) DEMO=demo_around.sh;;
+              *) echo "--demo must be full or around"; exit 2;; esac; shift;;
+    --headless) GUI=0; DEMO_ARGS+=("$1");;
+    -h|--help) sed -n '2,14p' "$0"; exit 0;;
+    *) DEMO_ARGS+=("$(printf '%q' "$1")");;
   esac
+  shift
 done
 say()  { echo -e "\033[1;35m[lab]\033[0m $*"; }
 fail() { echo -e "\033[1;31m[lab] ERROR:\033[0m $*"; exit 1; }
@@ -81,12 +85,12 @@ case "$HERE/" in
      bash "$HERE/sim/copy_to_container.sh" "$CONTAINER" || fail "copy into the container failed"
      IN_PATH=/workspace/g2sc;;
 esac
-docker exec "$CONTAINER" test -f "$IN_PATH/sim/demo_around.sh" \
-  || fail "the container does not see $IN_PATH/sim/demo_around.sh"
+docker exec "$CONTAINER" test -f "$IN_PATH/sim/$DEMO" \
+  || fail "the container does not see $IN_PATH/sim/$DEMO (feature branch checked out / copied?)"
 
 # ------------------------------------------------------------------ 4. run the demo inside
 say "starting the demo inside the container (Ctrl+C stops it) ..."
 docker exec -it -u "$(id -u):$(id -g)" -e HOME=/home/isaac-sim -w "$IN_PATH" "$CONTAINER" \
-    bash -lc "bash sim/demo_around.sh ${DEMO_ARGS[*]}"
+    bash -lc "bash sim/$DEMO ${DEMO_ARGS[*]}"
 say "demo finished. Results: $GENIE/${IN_PATH#/workspace/}/outputs/ (newest demo_* folder)"
 say "the container keeps running; stop it with:  bash $HERE/sim/lab_stop.sh"

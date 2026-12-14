@@ -1,0 +1,11 @@
+{
+  "name": "basic",
+  "description": "Three people around the robot: red 1.5 m / 0 deg, blue 2.0 m / 120 deg, green 2.5 m / 240 deg.",
+  "lighting": "default",
+  "camera": {"mode": "sweep", "dwell_s": 10, "pitch_down_deg": 12},
+  "people": [
+    {"color": "red",   "distance_m": 1.5, "angle_deg": 0},
+    {"color": "blue",  "distance_m": 2.0, "angle_deg": 120},
+    {"color": "green", "distance_m": 2.5, "angle_deg": 240}
+  ]
+}

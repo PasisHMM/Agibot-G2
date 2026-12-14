@@ -1,0 +1,14 @@
+{
+  "name": "distance_eval",
+  "description": "Evaluation: red and blue each at 1.5, 2.5 and 3.5 m, so distance is not confounded with color. Run it again with another lighting preset (--lighting dim / warm / side).",
+  "lighting": "default",
+  "camera": {"mode": "sweep", "dwell_s": 8, "pitch_down_deg": 10},
+  "people": [
+    {"color": "red",  "distance_m": 1.5, "angle_deg": 0},
+    {"color": "blue", "distance_m": 1.5, "angle_deg": 60},
+    {"color": "red",  "distance_m": 2.5, "angle_deg": 120},
+    {"color": "blue", "distance_m": 2.5, "angle_deg": 180},
+    {"color": "red",  "distance_m": 3.5, "angle_deg": 240},
+    {"color": "blue", "distance_m": 3.5, "angle_deg": 300}
+  ]
+}

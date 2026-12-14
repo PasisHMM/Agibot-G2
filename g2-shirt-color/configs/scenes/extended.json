@@ -1,0 +1,14 @@
+{
+  "name": "extended",
+  "description": "Six people around the robot, 60 deg apart, six shirt colors at 1.5-3.0 m.",
+  "lighting": "default",
+  "camera": {"mode": "sweep", "dwell_s": 8, "pitch_down_deg": 12},
+  "people": [
+    {"color": "red",    "distance_m": 1.5, "angle_deg": 0},
+    {"color": "blue",   "distance_m": 2.0, "angle_deg": 60},
+    {"color": "green",  "distance_m": 2.5, "angle_deg": 120},
+    {"color": "yellow", "distance_m": 3.0, "angle_deg": 180},
+    {"color": "white",  "distance_m": 1.8, "angle_deg": 240},
+    {"color": "black",  "distance_m": 2.2, "angle_deg": 300}
+  ]
+}
