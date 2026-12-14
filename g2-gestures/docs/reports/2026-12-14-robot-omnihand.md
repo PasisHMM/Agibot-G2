@@ -96,4 +96,8 @@ G2G_PORT=47121 python3 gesture_cli.py combo combo_raise_right_peace
 
 ## 7. Git
 
-See section 8 (filled after committing).
+On `feature/isaac-sim-llama-integration`, pushed to origin; `main` untouched; no pull request:
+
+- `5e9b320` g2-gestures: G2 + two OmniHand Pro 2025 assembly core (+ tests)
+- `cd3469e` g2-gestures: robot_omnihand_app.py, demo_robot_omnihand.sh, tutorial, report
+- a final commit adding these hashes
