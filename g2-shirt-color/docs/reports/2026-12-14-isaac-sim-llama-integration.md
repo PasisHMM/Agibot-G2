@@ -194,11 +194,16 @@ Commits on `feature/isaac-sim-llama-integration` (from `da2f795`):
 - `8fb2a4a` Perception: color confidence, explicit unknown, trimming, arm masking, perception schema 1.0
 - `b5de3b1` Local Llama bridge and live dashboard
 - `931b189` Sim: scene configs, idle animation attempt, camera control, one-command full demo, evaluation
-- docs commit (tutorial, this report, pointers) — see `git log`
+- `ceacace` Docs: lab tutorial, report, pointers
+- a final commit with this push/review section
 
-No weights, outputs, secrets or virtual environments are committed (`outputs/`, `models/*.pt`, `.venv*` are ignored).
-Push status and review link: see section 11.
+No weights, outputs, secrets or virtual environments are committed (`outputs/`, `models/*.pt`, `.venv*` are ignored;
+the diff was scanned for model/archive/image files and key/password/token strings before pushing).
 
 ## 11. Push / review
 
-See the final section added after the push attempt below.
+- Pushed `feature/isaac-sim-llama-integration` to `origin` on 2026-12-14 (new branch; `main` untouched, nothing merged).
+- No pull request was opened. Open one for review at
+  https://github.com/PasisHMM/Agibot-G2/pull/new/feature/isaac-sim-llama-integration
+  or test directly on the lab PC with `git checkout feature/isaac-sim-llama-integration`.
+- Merge into `main` only after the lab run confirms the P0 baseline (checklist items 1–2).
