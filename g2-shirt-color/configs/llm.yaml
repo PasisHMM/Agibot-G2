@@ -1,0 +1,22 @@
+# Local Llama settings for llm_bridge.py / g2_shirt_color/llm.py. No cloud API, no API key.
+# Model ids checked on ollama.com/library (2026-12-14): llama3.2:3b (2.0 GB), llama3.1:8b (4.9 GB).
+backend: ollama                  # ollama | openai_compat (llama.cpp llama-server) | mock
+ollama:
+  host: http://127.0.0.1:11434   # Ollama on the host; the Genie Sim container uses --network host
+  model: llama3.2:3b             # lighter default; llama3.1:8b = better answers, more VRAM
+  keep_alive: 30m                # keep the model loaded between questions
+  options:
+    temperature: 0.2
+    num_ctx: 4096
+    num_predict: 160             # max answer tokens
+    # num_gpu: 0                 # uncomment = run Llama on the CPU (frees GPU memory for Isaac Sim / YOLO)
+openai_compat:
+  base_url: http://127.0.0.1:8081/v1
+  model: local
+timeout_s: 30                    # per question; the first question also loads the model (can take 10-60 s)
+history_turns: 6                 # dialogue turns kept as context
+max_response_chars: 600
+stale_after_s: 3.0               # perception older than this is "stale" and never described as current
+history_s: 600                   # how long previously observed people are remembered
+queue_size: 4                    # pending questions; more -> "busy" answer
+fallback: template               # template = short data-only answer if the LLM fails; none = no answer
