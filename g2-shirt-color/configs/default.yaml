@@ -19,6 +19,9 @@ torso:
   shrink_bottom: 0.08            # cut 8 % at the bottom (belt, hands)
   height_ratio: 1.4              # torso height = 1.4 x shoulder width when hips are missing
   min_shoulder_px: 12            # smaller people are skipped ("person too small")
+  exclude_arms: true             # mask forearms / hands crossing the torso (elbow-wrist segments)
+  arm_width_ratio: 0.22          # arm mask thickness = ratio x shoulder width
+  min_hip_drop_ratio: 0.6        # hips < 0.6 x shoulder width below the shoulders -> unreliable, use the box
 
 filters:
   white_balance: true            # gray-world correction, gains computed from background pixels
@@ -56,10 +59,33 @@ color:
   no_light: [brown]
   pattern_share: 0.35            # dominant color below this share -> "multicolor / pattern"
   sure_share: 0.5                # below this share -> "not sure" wording
+  # --- robustness (added 2026-12-14) ---
+  chroma_min: 15                 # s*v/255 below -> achromatic (gray/white): dull pixels have a noisy hue
+  trim_v_percent: 5              # drop darkest / brightest 5 % of torso pixels (shadows, highlights); 0 = off
+  merge_adjacent: true           # neighbouring hue classes split by a bin edge -> decide by mean hue
+  dominance_margin: 0.4          # color_confidence: margin over the 2nd color that counts as fully dominant
+  unknown_conf: 0.25             # color_confidence below -> "unknown" (no overconfident guesses)
+  unknown_min_pixels: 40         # fewer torso pixels -> "unknown"
 
 selection:
   facing_kpt_conf: 0.5           # nose + both eyes above this -> person faces the robot
   tie_ratio: 0.1                 # sizes within 10 % -> prefer the person nearer the image center
+
+annotate:                        # overlay elements (keep readable at 640x400)
+  skeleton: true
+  torso: true
+  track_id: true
+  det_conf: true                 # "d0.91" = YOLO person confidence
+  color_conf: true               # "c0.80" = color reliability score (see color.color_confidence)
+  distance: true                 # only drawn when a depth measurement exists
+  sentence: true
+  font_scale: 0.45
+
+perception:                      # structured output for the LLM (g2_shirt_color/perception.py)
+  fx: 304.3                      # G2 head RGB focal length [px] -> bearing_deg; null = no bearing
+  center_band: 0.2               # |x_center - W/2| < band * W -> "center", else left / right
+  stale_after_s: 3.0             # older observations are "stale", never described as current
+  history_s: 600                 # previously observed people are remembered this long
 
 smoothing:
   window: 10                     # majority vote over the last N results per tracked person

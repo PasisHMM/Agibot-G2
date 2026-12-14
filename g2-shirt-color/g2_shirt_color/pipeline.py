@@ -10,12 +10,12 @@ from collections import Counter
 import cv2
 import numpy as np
 
-from .color import PATTERN, apply_gains, classify_pixels, filter_pixels, wb_gains
+from .color import PATTERN, UNKNOWN, apply_gains, classify_pixels, filter_pixels, wb_gains
 from .config import load_config, resolve_path
 from .dialogue import make_sentence
 from .selection import select_target
 from .smoothing import TrackVoter, majority
-from .torso import L_HIP, L_SHOULDER, R_HIP, R_SHOULDER, is_facing, polygon_mask, torso_polygon
+from .torso import L_HIP, L_SHOULDER, R_HIP, R_SHOULDER, arm_mask, is_facing, polygon_mask, torso_polygon
 
 
 def _force_offline() -> None:
@@ -53,6 +53,13 @@ class ShirtColorYOLO:
             from ultralytics import YOLO  # imported lazily so the color logic works without it
             _force_offline()
             self.model = YOLO(str(path))
+
+    def device_info(self) -> str:
+        """Device the model actually runs on (valid after the first inference)."""
+        try:
+            return str(next(self.model.model.parameters()).device)
+        except Exception:
+            return "unknown"
 
     # ---------------------------------------------------------------- detection
     def detect(self, frame_bgr: np.ndarray, track: bool = False) -> list[dict]:
@@ -134,6 +141,15 @@ class ShirtColorYOLO:
             x0, y0 = np.floor(torso.polygon.min(axis=0)).astype(int)
             x1, y1 = np.ceil(torso.polygon.max(axis=0)).astype(int) + 1
             mask = polygon_mask(torso.polygon - (x0, y0), (y1 - y0, x1 - x0))
+            if cfg["torso"].get("exclude_arms"):
+                arms = arm_mask(k, mask.shape, cfg["detection"]["kpt_conf"],
+                                cfg["torso"].get("arm_width_ratio", 0.22), (x0, y0), torso.polygon)
+                if arms is not None:
+                    kept = (mask > 0) & (arms == 0)
+                    # keep the arm-free mask only if enough torso is left (arms folded over the chest)
+                    if kept.sum() >= max(cfg["filters"]["min_pixels"], 0.3 * (mask > 0).sum()):
+                        person["arms_masked_px"] = int((mask > 0).sum() - kept.sum())
+                        mask = np.where(kept, 255, 0).astype(np.uint8)
             crop = frame_bgr[y0:y1, x0:x1]
             if depth is not None:
                 dvals = depth[y0:y1, x0:x1][mask > 0]
@@ -154,10 +170,14 @@ class ShirtColorYOLO:
             else:
                 person.update(col)
                 if smooth and person["track_id"] is not None:
-                    winner, count, total = self.voter.vote(person["track_id"], col["upper_color"])
+                    # "unknown" frames do not vote: they neither confirm nor change the track's color
+                    label = None if col["upper_color"] == UNKNOWN else col["upper_color"]
+                    winner, count, total = self.voter.vote(person["track_id"], label)
                     person["raw_color"] = col["upper_color"]
-                    person["upper_color"] = winner
+                    person["upper_color"] = winner if winner is not None else UNKNOWN
                     person["pattern"] = winner == PATTERN
+                    person["unknown"] = winner is None
+                    person["vote_share"] = round(count / total, 3) if total else 0.0
                     person["votes"] = f"{count}/{total}"
             persons.append(person)
 
@@ -214,7 +234,8 @@ def compact(result: dict) -> dict:
     """JSON-friendly summary without keypoint arrays."""
     keep = ("person", "track_id", "box", "conf", "kpt_conf", "facing", "distance_m", "status",
             "reason", "upper_color", "share", "second_color", "second_share", "mean_rgb", "sure",
-            "torso_method", "votes")
+            "torso_method", "votes", "color_confidence", "unknown", "raw_color", "vote_share",
+            "base_color", "n_pixels")
     return {
         "persons": [{k: p[k] for k in keep if k in p} for p in result["persons"]],
         **{k: v for k, v in result.items() if k != "persons"},

@@ -41,7 +41,12 @@ def torso_polygon(kpts: np.ndarray, box, cfg: dict, kpt_conf: float, image_shape
     if shoulder_w < cfg["min_shoulder_px"]:
         return Torso(None, "none", "person too small or turned sideways")
 
-    if ok[L_HIP] and ok[R_HIP]:
+    hips_ok = bool(ok[L_HIP] and ok[R_HIP])
+    if hips_ok:
+        # unreliable pose: hips (almost) at shoulder height -> ignore them
+        drop = (kpts[L_HIP, 1] + kpts[R_HIP, 1]) / 2 - (ls[1] + rs[1]) / 2
+        hips_ok = drop >= cfg.get("min_hip_drop_ratio", 0.0) * shoulder_w
+    if hips_ok:
         lh, rh = kpts[L_HIP, :2], kpts[R_HIP, :2]
         method = "shoulders+hips"
     else:
@@ -78,6 +83,41 @@ def polygon_mask(poly: np.ndarray, shape) -> np.ndarray:
     mask = np.zeros(shape[:2], dtype=np.uint8)
     cv2.fillPoly(mask, [np.round(poly).astype(np.int32)], 255)
     return mask
+
+
+L_ELBOW, R_ELBOW, L_WRIST, R_WRIST = 7, 8, 9, 10
+
+
+def arm_mask(kpts: np.ndarray, shape, kpt_conf: float, width_ratio: float,
+             offset=(0, 0), torso_poly: np.ndarray | None = None) -> np.ndarray | None:
+    """uint8 mask (255 = arm) of confident elbow-wrist segments, thickness width_ratio x shoulder width.
+
+    Used to remove forearms / hands that CROSS the torso (skin, sleeves of another color). With
+    `torso_poly` (image coordinates) only segments whose midpoint lies inside the torso are drawn, so arms
+    hanging at the sides never remove torso pixels. `offset` (x0, y0) is subtracted from the keypoints
+    (mask of a crop). None if no arm qualifies.
+    """
+    kpts = np.asarray(kpts, dtype=np.float32)
+    ok = kpts[:, 2] >= kpt_conf
+    if not (ok[L_SHOULDER] and ok[R_SHOULDER]):
+        return None
+    sw = float(np.linalg.norm(kpts[L_SHOULDER, :2] - kpts[R_SHOULDER, :2]))
+    thick = max(2, int(round(width_ratio * sw)))
+    mask = np.zeros(shape[:2], dtype=np.uint8)
+    drawn = False
+    off = np.asarray(offset, dtype=np.float32)
+    for a, b in ((L_ELBOW, L_WRIST), (R_ELBOW, R_WRIST)):
+        if ok[a] and ok[b]:
+            if torso_poly is not None:
+                mid = tuple(float(v) for v in (kpts[a, :2] + kpts[b, :2]) / 2)
+                if cv2.pointPolygonTest(np.asarray(torso_poly, np.float32).reshape(-1, 1, 2), mid, False) < 0:
+                    continue
+            pa = tuple(int(round(v)) for v in kpts[a, :2] - off)
+            pb = tuple(int(round(v)) for v in kpts[b, :2] - off)
+            cv2.line(mask, pa, pb, 255, thick)
+            cv2.circle(mask, pb, thick, 255, -1)  # hand around the wrist
+            drawn = True
+    return mask if drawn else None
 
 
 def is_facing(kpts: np.ndarray, conf: float) -> bool:

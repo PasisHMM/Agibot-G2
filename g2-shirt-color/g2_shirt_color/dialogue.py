@@ -37,6 +37,8 @@ def make_sentence(person: dict | None, name: str | None = None) -> str:
         colors = f"{a} and {b}" if b else a
         return f"{greet} You have a nice colorful shirt with {colors}."
     color = person["upper_color"]
+    if color == "unknown" or person.get("unknown"):
+        return f"{greet} I can see you, but I can't tell your shirt color reliably from here."
     if not person.get("sure"):
         return f"{greet} I'm not quite sure, but your shirt looks {color}."
     return f"{greet} You have a nice {color} shirt."

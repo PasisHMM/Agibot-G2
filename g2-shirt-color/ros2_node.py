@@ -3,7 +3,8 @@
 
 Subscribes:  <image_topic> (sensor_msgs/Image), optional <depth_topic> (sensor_msgs/Image),
              /shirt_color/utterance (std_msgs/String, e.g. "Hi Genie, my name is Anna")
-Publishes:   /shirt_color/result (std_msgs/String, JSON), /shirt_color/sentence (std_msgs/String),
+Publishes:   /shirt_color/result (std_msgs/String, JSON; key "perception" = schema 1.0, see
+             g2_shirt_color/perception.py), /shirt_color/sentence (std_msgs/String),
              /shirt_color/annotated (sensor_msgs/Image, bgr8)
 Service:     /shirt_color/trigger (std_srvs/Trigger) -> burst analysis, sentence in the response
 
@@ -11,9 +12,19 @@ Modes: continuous (every k-th frame, tracking + smoothing) or on_demand (only ut
 Triggers always answer from a burst of `burst_frames` new frames.
 
 Run:  python3 ros2_node.py --ros-args -p image_topic:=/genie_sim/head_front_camera_rgb -p mode:=continuous
+
+Extra parameters (2026-12-14, all optional):
+  source (isaac_sim)          perception "source" field
+  device ("")                 YOLO device override: cpu | 0 (empty = config model.device)
+  respond_to_utterance (true) false when llm_bridge.py answers /shirt_color/utterance (no double answers)
+  raw_dir / raw_every         also save raw camera frames (every N processed frames)
+  perception_log              append every published perception record (JSONL)
+  metrics_csv                 per-frame timings / FPS / people count (CSV)
+  max_saved_frames (2000)     storage limit for saved raw + annotated frames
 """
 from __future__ import annotations
 
+import csv
 import json
 import threading
 import time
@@ -31,6 +42,7 @@ from std_msgs.msg import String
 from std_srvs.srv import Trigger
 
 from g2_shirt_color import ShirtColorYOLO, compact, load_config, parse_name
+from g2_shirt_color.perception import build_perception
 from g2_shirt_color.annotate import draw
 from ros_image import bgr_to_fields, depth_to_meters, image_to_bgr
 
@@ -52,6 +64,15 @@ class ShirtColorNode(Node):
         burst = int(p("burst_frames", 0).value)
         self.trigger_timeout = float(p("trigger_timeout_s", 5.0).value)
         self.requires_name = bool(p("utterance_requires_name", True).value)
+        self.source = p("source", "isaac_sim").value
+        device = p("device", "").value
+        self.respond_utt = bool(p("respond_to_utterance", True).value)
+        self.raw_dir = p("raw_dir", "").value
+        self.raw_every = int(p("raw_every", 0).value)
+        perception_log = p("perception_log", "").value
+        metrics_csv = p("metrics_csv", "").value
+        self.max_saved = int(p("max_saved_frames", 2000).value)
+        self.n_saved = 0
         if self.mode not in ("continuous", "on_demand"):
             raise ValueError("mode must be 'continuous' or 'on_demand'")
 
@@ -60,12 +81,27 @@ class ShirtColorNode(Node):
             over["model"]["imgsz"] = imgsz
         if model:
             over["model"]["path"] = model
+        if device:
+            over["model"]["device"] = device
         self.cfg = load_config(config or None, over)
         self.burst_n = burst or self.cfg["smoothing"]["burst_frames"]
         self.sc = ShirtColorYOLO(self.cfg)
         self.sc(np.zeros((400, 640, 3), np.uint8))  # warm-up so the first trigger is not slow
-        if self.save_dir:
-            Path(self.save_dir).mkdir(parents=True, exist_ok=True)
+        for d in (self.save_dir, self.raw_dir):
+            if d:
+                Path(d).mkdir(parents=True, exist_ok=True)
+        self.plog = open(perception_log, "a", encoding="utf-8") if perception_log else None
+        self.mcsv, self.mwriter = None, None
+        if metrics_csv:
+            new = not Path(metrics_csv).exists()
+            self.mcsv = open(metrics_csv, "a", newline="", encoding="utf-8")
+            self.mwriter = csv.writer(self.mcsv)
+            if new:
+                self.mwriter.writerow(["time", "n", "trigger", "people", "ok_people", "target_color",
+                                       "yolo_ms", "torso_ms", "color_ms", "total_ms", "fps"])
+        self.fps, self.last_t = 0.0, None
+        self.get_logger().info(f"YOLO device: {self.sc.device_info()} (config model.device="
+                               f"{self.cfg['model']['device']})")
 
         self.cv = threading.Condition()
         self.latest = None        # (bgr, depth, stamp, seq)
@@ -122,6 +158,8 @@ class ShirtColorNode(Node):
     def on_utterance(self, msg: String) -> None:
         name = parse_name(msg.data)
         self.get_logger().info(f"utterance {msg.data!r} -> name {name}")
+        if not self.respond_utt:
+            return  # llm_bridge.py answers utterances; avoid two answers
         if name is None and self.requires_name:
             return
         self.start_burst(name)
@@ -163,14 +201,40 @@ class ShirtColorNode(Node):
                     r = self.sc(bgr, depth, track=True)
                     self.publish(r, bgr, header, trigger=False)
             except Exception as e:  # keep the node alive, report the error
-                self.get_logger().error(f"processing failed: {e!r}")
+                import traceback
+                self.get_logger().error(f"processing failed: {e!r}\n{traceback.format_exc()}")
 
     def publish(self, r: dict, bgr, header, trigger: bool) -> None:
         self.n_processed += 1
+        now = time.time()
+        if not trigger:
+            if self.last_t is not None:
+                inst = 1.0 / max(now - self.last_t, 1e-3)
+                self.fps = inst if not self.fps else 0.9 * self.fps + 0.1 * inst
+            self.last_t = now
         out = compact(r)
+        stamp_s = header.stamp.sec + header.stamp.nanosec * 1e-9
         out.update(trigger=trigger, mode=self.mode,
                    stamp={"sec": header.stamp.sec, "nanosec": header.stamp.nanosec}, frame_id=header.frame_id)
+        out["perception"] = build_perception(r, self.source, self.cfg, timestamp=now, frame_stamp=round(stamp_s, 3),
+                                             frame_id=header.frame_id, fps=self.fps)
         self.pub_result.publish(String(data=json.dumps(out)))
+        if self.plog:
+            self.plog.write(json.dumps(dict(out["perception"], trigger=trigger,
+                                            sentence=r.get("sentence") if trigger else None)) + "\n")
+            self.plog.flush()
+        t = r["timings_ms"]
+        if self.mwriter:
+            tp = next((q for q in r["persons"] if q["person"] == r["target"]), None)
+            self.mwriter.writerow([round(now, 3), self.n_processed, int(trigger), len(r["persons"]),
+                                   sum(q["status"] == "ok" for q in r["persons"]),
+                                   tp.get("upper_color") if tp else "", t.get("yolo"), t.get("torso"),
+                                   t.get("color"), t.get("total"), round(self.fps, 2)])
+            self.mcsv.flush()
+        if (self.raw_dir and self.raw_every and self.n_processed % self.raw_every == 0
+                and self.n_saved < self.max_saved):
+            cv2.imwrite(str(Path(self.raw_dir) / f"{time.strftime('%Y%m%d_%H%M%S')}_{self.n_processed:05d}.png"), bgr)
+            self.n_saved += 1
         if trigger:
             self.pub_sentence.publish(String(data=r["sentence"]))
             t = r["timings_ms"]
@@ -180,13 +244,17 @@ class ShirtColorNode(Node):
         if not need_img:
             return
         t = r["timings_ms"]
-        line = f"yolo {t['yolo']:.0f} ms  torso {t['torso']:.1f}  color {t['color']:.1f}  total {t['total']:.0f} ms"
-        view = draw(bgr, r if trigger else dict(r, sentence=""), self.cfg["detection"]["kpt_conf"], [line])
+        line = (f"{self.fps:.1f} FPS  yolo {t['yolo']:.0f} ms  color {t['color']:.1f}  total {t['total']:.0f} ms"
+                f"  people {len(r['persons'])}")
+        view = draw(bgr, r if trigger else dict(r, sentence=""), self.cfg["detection"]["kpt_conf"], [line],
+                    self.cfg.get("annotate"))
         if self.publish_annotated:
             msg = Image(**bgr_to_fields(view))
             msg.header = header
             self.pub_annot.publish(msg)
-        if self.save_dir and (trigger or (self.save_every and self.n_processed % self.save_every == 0)):
+        if self.save_dir and self.n_saved < self.max_saved and (
+                trigger or (self.save_every and self.n_processed % self.save_every == 0)):
+            self.n_saved += 1
             stamp = time.strftime("%Y%m%d_%H%M%S") + f"_{self.n_processed:05d}"
             tag = "trigger" if trigger else "frame"
             cv2.imwrite(str(Path(self.save_dir) / f"{stamp}_{tag}.jpg"), view)
@@ -195,6 +263,9 @@ class ShirtColorNode(Node):
 
     def destroy_node(self) -> None:
         self.running = False
+        for fh in (self.plog, self.mcsv):
+            if fh:
+                fh.close()
         with self.cv:
             self.cv.notify_all()
         super().destroy_node()

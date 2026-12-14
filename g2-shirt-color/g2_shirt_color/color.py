@@ -1,4 +1,8 @@
-"""Color naming on torso pixels (our module, step 3)."""
+"""Color naming on torso pixels (our module, step 3).
+
+Pixels arrive as BGR uint8 (OpenCV order). All callers convert to BGR first:
+ros_image.image_to_bgr (rgb8 -> BGR), g2_adapter (JPEG/RGB -> BGR), cv2.imread (BGR).
+"""
 from __future__ import annotations
 
 import cv2
@@ -8,6 +12,7 @@ NAMES = ["black", "gray", "white", "red", "orange", "yellow", "green",
          "cyan", "blue", "purple", "pink", "brown", "beige"]
 IDX = {n: i for i, n in enumerate(NAMES)}
 PATTERN = "multicolor / pattern"
+UNKNOWN = "unknown"   # explicit result when the torso evidence is insufficient
 
 
 def _in_hue(h: np.ndarray, start: float, end: float) -> np.ndarray:
@@ -25,7 +30,9 @@ def label_pixels(bgr: np.ndarray, c: dict) -> tuple[np.ndarray, np.ndarray]:
     lab = np.full(len(hsv), -1, dtype=np.int32)
 
     black = v < c["v_black"]
-    achrom = ~black & (s < c["s_achromatic"])
+    # HSV saturation is unreliable on dull / dark pixels: low chroma (s*v/255) counts as achromatic too
+    chroma = s * v / 255.0
+    achrom = ~black & ((s < c["s_achromatic"]) | (chroma < c.get("chroma_min", 0)))
     chrom = ~black & ~achrom
     lab[black] = IDX["black"]
     lab[achrom & (v >= c["v_white"])] = IDX["white"]
@@ -57,16 +64,79 @@ def _prefixed(idx: int, sel: np.ndarray, hsv: np.ndarray, c: dict) -> str:
     return name
 
 
+def _trim_v(bgr: np.ndarray, percent: float) -> np.ndarray:
+    """Drop the darkest / brightest `percent` % of pixels by brightness (shadows, highlights).
+
+    Pixels equal to the percentile limits are kept, so uniform regions are never trimmed.
+    """
+    if percent <= 0 or len(bgr) < 100:
+        return bgr
+    v = bgr.max(axis=1)
+    lo, hi = np.percentile(v, [percent, 100 - percent])
+    keep = (v >= lo) & (v <= hi)
+    return bgr[keep] if keep.sum() >= 0.5 * len(bgr) else bgr
+
+
+def _adjacent(a: str, b: str, c: dict) -> bool:
+    order = [name for name, _, _ in c["hue_bins"]]
+    if a not in order or b not in order:
+        return False
+    d = abs(order.index(a) - order.index(b))
+    return d == 1 or d == len(order) - 1
+
+
+def _circular_mean_deg(h_deg: np.ndarray) -> float:
+    r = np.deg2rad(h_deg)
+    return float(np.rad2deg(np.arctan2(np.sin(r).mean(), np.cos(r).mean())) % 360.0)
+
+
+def color_confidence(share: float, second_share: float, n: int, min_pixels: int, c: dict) -> float:
+    """Color reliability score in [0, 1]. A documented heuristic, NOT a calibrated probability.
+
+    support * (0.6 * dominant share + 0.4 * dominance), where
+    dominance = min(1, (share - second share) / dominance_margin) and support = min(1, n / min_pixels).
+    """
+    margin = c.get("dominance_margin", 0.4)
+    dominance = min(1.0, max(0.0, share - second_share) / max(margin, 1e-6))
+    support = min(1.0, n / max(min_pixels, 1))
+    return round(float(support * (0.6 * share + 0.4 * dominance)), 3)
+
+
 def classify_pixels(bgr: np.ndarray, c: dict, min_pixels: int = 1) -> dict | None:
-    """Dominant color of (N, 3) BGR pixels. `c` is the "color" config section."""
+    """Dominant color of (N, 3) BGR pixels. `c` is the "color" config section.
+
+    Returns None for no pixels. `upper_color` is UNKNOWN when the evidence is insufficient (fewer than
+    `unknown_min_pixels` pixels, or color_confidence below `unknown_conf`), PATTERN for multicolor
+    clothing, else the color name with an optional dark/light prefix.
+    """
     bgr = np.asarray(bgr, dtype=np.uint8).reshape(-1, 3)
-    n = len(bgr)
-    if n == 0:
+    n_in = len(bgr)
+    if n_in == 0:
         return None
+    bgr = _trim_v(bgr, float(c.get("trim_v_percent", 0)))
+    n = len(bgr)
     lab, hsv = label_pixels(bgr, c)
     counts = np.bincount(lab, minlength=len(NAMES)).astype(np.float64)
     order = np.argsort(-counts, kind="stable")
     dom, sec = int(order[0]), int(order[1])
+
+    # Two neighbouring hue classes (e.g. red/orange around the 12 deg border) are usually ONE color
+    # split by a bin edge: decide by the circular mean hue of both instead of calling it a pattern.
+    merged = False
+    if (c.get("merge_adjacent", False) and counts[sec] / n >= 0.15
+            and _adjacent(NAMES[dom], NAMES[sec], c)):
+        union = (lab == dom) | (lab == sec)
+        mean_h = _circular_mean_deg(hsv[union, 0].astype(np.float32) * 2.0)
+        for name, start, end in c["hue_bins"]:
+            if name in (NAMES[dom], NAMES[sec]) and _in_hue(np.array([mean_h]), start, end)[0]:
+                lab[union] = IDX[name]
+                merged = True
+                break
+        if merged:
+            counts = np.bincount(lab, minlength=len(NAMES)).astype(np.float64)
+            order = np.argsort(-counts, kind="stable")
+            dom, sec = int(order[0]), int(order[1])
+
     share = counts[dom] / n
     sec_share = counts[sec] / n
     dom_sel = lab == dom
@@ -74,17 +144,25 @@ def classify_pixels(bgr: np.ndarray, c: dict, min_pixels: int = 1) -> dict | Non
     dom_name = _prefixed(dom, dom_sel, hsv, c)
     sec_name = _prefixed(sec, lab == sec, hsv, c) if sec_share > 0 else None
     pattern = share < c["pattern_share"]
+    conf = color_confidence(share, sec_share, n, min_pixels, c)
+    unknown = bool(n < c.get("unknown_min_pixels", 0)
+                   or (not pattern and conf < c.get("unknown_conf", 0.0)))
+    label = UNKNOWN if unknown else PATTERN if pattern else dom_name
     return {
-        "upper_color": PATTERN if pattern else dom_name,
+        "upper_color": label,
         "color_name": dom_name,
         "base_color": NAMES[dom],
         "share": round(float(share), 3),
         "second_color": sec_name,
         "second_share": round(float(sec_share), 3),
         "mean_rgb": [int(round(x)) for x in mean_bgr[::-1]],
-        "pattern": bool(pattern),
-        "sure": bool(share >= c["sure_share"] and n >= min_pixels),
+        "pattern": bool(pattern) and not unknown,
+        "sure": bool(share >= c["sure_share"] and n >= min_pixels and not unknown),
+        "unknown": unknown,
+        "color_confidence": conf,
+        "merged_hues": merged,
         "n_pixels": int(n),
+        "n_pixels_in": int(n_in),
         "shares": {NAMES[i]: round(float(counts[i] / n), 3) for i in order if counts[i] > 0},
     }
 
