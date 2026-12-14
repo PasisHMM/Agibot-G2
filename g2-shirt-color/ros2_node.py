@@ -26,6 +26,8 @@ from __future__ import annotations
 
 import csv
 import json
+import os
+import sys
 import threading
 import time
 from pathlib import Path
@@ -73,6 +75,7 @@ class ShirtColorNode(Node):
         metrics_csv = p("metrics_csv", "").value
         self.max_saved = int(p("max_saved_frames", 2000).value)
         self.stall_s = float(p("stall_resubscribe_s", 5.0).value)  # 0 = no camera watchdog
+        self.max_resub = int(p("stall_restart_after", 2).value)   # failed re-subscribes before a process restart
         self.n_saved = 0
         if self.mode not in ("continuous", "on_demand"):
             raise ValueError("mode must be 'continuous' or 'on_demand'")
@@ -143,6 +146,7 @@ class ShirtColorNode(Node):
             return
         with self.cv:
             self.seq += 1
+            self.n_resub = 0
             self.last_frame_t = time.monotonic()
             self.latest = (bgr, self.latest_depth, msg.header, self.seq)
             self.cv.notify_all()
@@ -160,8 +164,11 @@ class ShirtColorNode(Node):
             self.get_logger().error(str(e), throttle_duration_sec=5.0)
 
     def resubscribe(self) -> None:
-        """Camera watchdog: frames were arriving and then stopped (seen in Isaac Sim runs: the topic keeps
-        publishing but the executor no longer delivers it). Recreate the image subscription."""
+        """Camera watchdog: frames were arriving and then stopped. Seen in Isaac Sim runs: the topic keeps
+        publishing (a new process receives it) but this process's DDS reader gets nothing. First recreate the
+        image subscription; if that does not bring frames back, restart this process (fresh DDS participant)."""
+        if self.max_resub > 0 and self.n_resub >= self.max_resub:
+            self.restart_process()
         self.n_resub += 1
         self.get_logger().warn(f"no camera frame for {self.stall_s:.0f} s on {self.image_topic} after "
                                f"{self.seq} frames -> re-subscribing (#{self.n_resub})")
@@ -171,6 +178,21 @@ class ShirtColorNode(Node):
             self.get_logger().error(f"could not drop the old image subscription: {e!r}")
         self.sub_image = self.create_subscription(Image, self.image_topic, self.on_image, qos_profile_sensor_data,
                                                   callback_group=self.sensor_cb)
+
+    def restart_process(self) -> None:
+        """Replace this process with a fresh copy (same pid, arguments, log files): new rclpy context and DDS
+        participant. Output files are opened in append mode, so the run's logs simply continue."""
+        self.get_logger().error(f"camera frames did not come back after {self.n_resub} re-subscribes "
+                                f"-> restarting the YOLO node (fresh ROS 2 connection)")
+        for fh in (self.plog, self.mcsv):
+            try:
+                if fh:
+                    fh.flush()
+            except Exception:
+                pass
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os.execv(sys.executable, [sys.executable] + sys.argv)
 
     def start_burst(self, name: str | None) -> dict:
         b = {"name": name, "frames": [], "depths": [], "done": threading.Event(), "result": None}

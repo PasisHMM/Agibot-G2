@@ -101,6 +101,8 @@ def parse_args():
     ap.add_argument("--depth", action="store_true", help="also publish <namespace>/head_front_camera_depth")
     ap.add_argument("--save-every", type=int, default=0, help="save a PNG every N rendered frames (0 = off)")
     ap.add_argument("--frames", type=int, default=0, help="stop after N frames (0 = run until closed)")
+    ap.add_argument("--max-fps", type=float, default=0.0,
+                    help="limit the render loop to this rate (0 = unlimited); frees GPU time for YOLO / Llama")
     ap.add_argument("--warmup", type=int, default=60, help="frames rendered before saving starts")
     ap.add_argument("--out", default="outputs/sim")
     ap.add_argument("--kit-dir", default="", help="writable Kit token dir (geniesim3 needs /workspace/.kit)")
@@ -889,6 +891,7 @@ last_state_t = 0.0
 
 n, saved, t0 = 0, 0, time.time()
 LAST_DRAG_LOG_T = 0.0
+next_t = time.perf_counter()
 try:
     while app.is_running():
         if UDP is not None:
@@ -919,6 +922,9 @@ try:
             state_fh.flush()
         app.update()
         n += 1
+        if ARGS.max_fps > 0:  # render no faster than needed: the GPU is shared with YOLO and Llama
+            next_t = max(next_t + 1.0 / ARGS.max_fps, time.perf_counter())
+            time.sleep(max(0.0, next_t - time.perf_counter()))
         if annot is not None and n > ARGS.warmup and n % ARGS.save_every == 0:
             data = annot.get_data()
             img = np.asarray(data["data"] if isinstance(data, dict) else data)

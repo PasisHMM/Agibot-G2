@@ -16,6 +16,7 @@
 #   --arm-angle DEG       arms_down: arm angle from vertical, outwards (default 12)
 #   --sim-only            only Isaac Sim + camera control (no YOLO, no Llama, no dashboard)
 #   --dwell S             sweep: seconds per person
+#   --max-fps N           Isaac Sim render limit (default 0 = unlimited; e.g. 60 = more GPU time for Llama, fewer camera frames)
 #   --headless            no Isaac Sim window
 #   --no-llm              YOLO only (template answers)
 #   --model NAME          Ollama model (default from configs/llm.yaml: llama3.3:70b)
@@ -39,8 +40,8 @@ SCENE=basic; CAM_MODE=""; CAMERA=virtual; MOUNT_LINK=/genie/head_link3; MOUNT_OF
 LIGHTING=""; POSE=arms_down; ARM_ANGLE=""; DWELL=""; SIM_ONLY=0
 HEADLESS=""; LLM=1; MODEL=""; OLLAMA_URL="${OLLAMA_HOST:-http://127.0.0.1:11434}"; PULL=0; LLM_CPU=0
 YOLO_DEVICE=""; DASH=1; DASH_PORT="${G2SC_DASHBOARD_PORT:-8080}"; VIEWER=1; REC_EVERY=10; MAX_FRAMES=2000
-MINUTES=0; CHECK_ONLY=0
-usage() { sed -n '2,35p' "$0"; }
+MINUTES=0; CHECK_ONLY=0; MAX_FPS=0
+usage() { sed -n '2,34p' "$0"; }
 need() { [ $# -ge 2 ] && [ -n "$2" ] || { echo "option $1 needs a value"; exit 2; }; }
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -56,6 +57,7 @@ while [ $# -gt 0 ]; do
     --animation) need "$@"; [ "$2" = none ] && POSE=original || POSE=arms_down; shift 2;;   # old option name
     --sim-only) SIM_ONLY=1; shift;;
     --dwell) need "$@"; DWELL="$2"; shift 2;;
+    --max-fps) need "$@"; MAX_FPS="$2"; shift 2;;
     --headless) HEADLESS="--headless"; shift;;
     --no-llm) LLM=0; shift;;
     --model) need "$@"; MODEL="$2"; shift 2;;
@@ -219,7 +221,7 @@ ros2 daemon stop >/dev/null 2>&1; ros2 daemon start >/dev/null 2>&1   # fresh to
 
 # ------------------------------------------------------------------ S1-S3: Isaac Sim
 SIM_ARGS=(--scene "$SCENE" --camera "$CAMERA" --mount-link "$MOUNT_LINK" --pose "$POSE"
-          --kit-dir /workspace/.kit --out "$OUT/sim")
+          --kit-dir /workspace/.kit --out "$OUT/sim" --max-fps "$MAX_FPS")
 [ -n "$HEADLESS" ] && SIM_ARGS+=(--headless)
 [ -n "$MOUNT_OFFSET" ] && SIM_ARGS+=(--mount-offset "$MOUNT_OFFSET")
 [ -n "$CAMERA_PATH" ] && SIM_ARGS+=(--camera-path "$CAMERA_PATH")
