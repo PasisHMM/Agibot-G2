@@ -7,8 +7,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from g2_shirt_color.llm import (SYSTEM_PROMPT, AsyncAsker, LlmAgent, LLMError, MockBackend, OllamaBackend,
-                                build_context, build_messages, fallback_answer, load_llm_config, make_backend,
-                                sanitize)
+                                build_context, build_messages, fallback_answer, greeting_answer, greeting_name,
+                                load_llm_config, make_backend, sanitize)
 from g2_shirt_color.perception import ObservationMemory
 
 CFG = load_llm_config(overrides={"backend": "mock"})
@@ -27,7 +27,7 @@ def person(tid, color, dist=None, target=False, pos="center"):
 
 def test_config_defaults():
     c = load_llm_config()
-    assert c["backend"] == "ollama" and c["ollama"]["model"] == "llama3.2:3b"
+    assert c["backend"] == "ollama" and c["ollama"]["model"] == "llama3.3:70b"   # configs/llm.yaml (lab PC)
     assert c["ollama"]["host"].startswith("http://127.0.0.1")
 
 
@@ -140,7 +140,7 @@ def fake_ollama():
 
 
 def test_ollama_backend_protocol(fake_ollama):
-    be = make_backend(load_llm_config(overrides={"ollama": {"host": fake_ollama}}))
+    be = make_backend(load_llm_config(overrides={"ollama": {"host": fake_ollama, "model": "llama3.2:3b"}}))
     assert isinstance(be, OllamaBackend)
     h = be.health()
     assert h["ok"] and h["model_available"]
@@ -155,3 +155,47 @@ def test_ollama_unreachable_is_reported_not_raised():
     assert not be.health()["ok"]
     with pytest.raises(LLMError):
         be.chat([{"role": "user", "content": "hi"}])
+
+
+# ------------------------------------------------------------------------------------------ greeting rule
+def test_greeting_name_forms():
+    assert greeting_name("Hello, my name is mike") == "Mike"
+    assert greeting_name("Hello, I am Anna") == "Anna"
+    assert greeting_name("hi I'm bob!") == "Bob"
+    assert greeting_name("Hey there, my name is Lena.") == "Lena"
+    assert greeting_name("Hello, I am fine") is None            # not a name
+    assert greeting_name("What can you see?") is None
+    assert greeting_name("My name is Anna") is None             # no greeting word -> normal LLM answer
+
+
+def test_greeting_answer_needs_current_yolo_color():
+    now = 1000.0
+    say = "Hello, my name is mike"
+    one = build_context(perc([person(1, "red")], t=999.5), None, 3.0, say, now)
+    assert greeting_answer(one, say) == "Nice to meet you Mike, You have a nice red shirt!"
+    several = build_context(perc([person(1, "red"), person(2, "blue", target=True)], t=999.5), None, 3.0, say, now)
+    assert greeting_answer(several, say) == "Nice to meet you Mike, You have a nice blue shirt!"
+    no_target = build_context(perc([person(1, "red"), person(2, "blue")], t=999.5), None, 3.0, say, now)
+    assert greeting_answer(no_target, say) is None             # speaker unknown -> LLM asks
+    stale = build_context(perc([person(1, "red")], t=900.0), None, 3.0, say, now)
+    assert greeting_answer(stale, say) is None                 # YOLO not sending (old data) -> LLM
+    assert greeting_answer(build_context(None, None, 3.0, say, now), say) is None   # YOLO never ran
+    unk = person(1, "unknown")
+    assert greeting_answer(build_context(perc([unk], t=999.5), None, 3.0, say, now), say) is None
+    nobody = build_context(perc([], t=999.5), None, 3.0, say, now)
+    assert greeting_answer(nobody, say) is None
+
+
+def test_agent_greeting_skips_llm_and_other_text_uses_llm():
+    be = MockBackend(reply=lambda msgs: "LLM answer.")
+    a = LlmAgent(be, CFG)
+    a.update_perception(perc([person(1, "green")]))
+    r = a.ask("Hello, I am Anna")
+    assert r["ok"] and r["text"] == "Nice to meet you Anna, You have a nice green shirt!"
+    assert r["meta"] == {"rule": "greeting"} and be.calls == []
+    assert a.ask("What can you see?")["text"] == "LLM answer." and len(be.calls) == 1
+    off = LlmAgent(MockBackend(reply=lambda msgs: "LLM answer."), dict(CFG, greeting_template=False))
+    off.update_perception(perc([person(1, "green")]))
+    assert off.ask("Hello, I am Anna")["text"] == "LLM answer."
+    no_yolo = LlmAgent(MockBackend(reply=lambda msgs: "LLM answer."), CFG)   # no perception received
+    assert no_yolo.ask("Hello, I am Anna")["text"] == "LLM answer."

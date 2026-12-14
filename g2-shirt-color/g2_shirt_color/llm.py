@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import queue
+import re
 import threading
 import time
 import urllib.error
@@ -17,7 +18,7 @@ import urllib.request
 from collections import deque
 from pathlib import Path
 
-from .dialogue import parse_name
+from .dialogue import _NOT_NAMES, parse_name
 from .perception import ObservationMemory, age_s
 
 SYSTEM_PROMPT = """You are the internal language model of an AGIBOT G2 humanoid robot.
@@ -47,7 +48,43 @@ DEFAULT_LLM_CFG = {
     "queue_size": 4,
     "fallback": "template",          # template | none: answer without the LLM when it fails
     "system_prompt": None,           # None = SYSTEM_PROMPT above
+    "greeting_template": True,       # "Hello, my name is X" + current YOLO color -> fixed greeting (no LLM call)
 }
+
+# "Hello, my name is Anna" / "Hi, I am Anna" / "hey I'm anna" (greeting word first, then the name)
+_GREETING_RE = re.compile(
+    r"^\W*(?:hello|hi|hey)\b[\s,!.]*(?:there[\s,!.]*)?(?:my name is|my name's|i am|i'm|im)\s+"
+    r"([A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ'\-]*)",
+    re.IGNORECASE,
+)
+GREETING_TEXT = "Nice to meet you {name}, You have a nice {color} shirt!"
+
+
+def greeting_name(text: str | None) -> str | None:
+    """'Hello, my name is mike' / 'Hello, I am Mike' -> 'Mike'; anything else -> None."""
+    m = _GREETING_RE.match(text or "")
+    if not m:
+        return None
+    word = m.group(1).strip("'-")
+    if not word or word.lower() in _NOT_NAMES:
+        return None
+    return word[:1].upper() + word[1:]
+
+
+def greeting_answer(context: dict, user_text: str) -> str | None:
+    """The fixed greeting, only when YOLO currently sees the speaker and measured a shirt color:
+    one visible person -> that person; several -> YOLO's selected target. Otherwise None (the LLM answers)."""
+    name = greeting_name(user_text)
+    if not name or context.get("observation_status") != "current":
+        return None
+    people = context.get("currently_visible_people") or []
+    if len(people) == 1:
+        p = people[0]
+    else:
+        p = next((q for q in people if q.get("selected_target")), None)
+    if p is None or p.get("note") or str(p.get("shirt_color", "unknown")).lower() in ("", "unknown", "none"):
+        return None
+    return GREETING_TEXT.format(name=name, color=p["shirt_color"])
 
 
 class LLMError(RuntimeError):
@@ -302,11 +339,15 @@ class LlmAgent:
         t0 = time.perf_counter()
         out = {"request_id": request_id, "time": time.time(), "user": user_text, "context": ctx,
                "backend": self.backend.name, "model": getattr(self.backend, "model", None)}
+        greet = greeting_answer(ctx, user_text) if self.cfg.get("greeting_template", True) else None
         try:
-            text, meta = self.backend.chat(msgs)
-            text = sanitize(text, int(self.cfg["max_response_chars"]))
-            if not text:
-                raise LLMError("empty answer")
+            if greet is not None:  # fixed greeting from the current YOLO observation, no LLM call
+                text, meta = greet, {"rule": "greeting"}
+            else:
+                text, meta = self.backend.chat(msgs)
+                text = sanitize(text, int(self.cfg["max_response_chars"]))
+                if not text:
+                    raise LLMError("empty answer")
             out.update(ok=True, text=text, fallback=False, meta=meta)
             with self.lock:
                 self.history.append({"role": "user", "content": user_text})

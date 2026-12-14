@@ -58,8 +58,14 @@ def make_agent(args) -> LlmAgent:
     return LlmAgent(make_backend(cfg), cfg, log_path=args.log)
 
 
+def answer_tag(a: dict) -> str:
+    if not a["ok"]:
+        return "FALLBACK" if a.get("fallback") else "ERROR"
+    return "GREETING" if (a.get("meta") or {}).get("rule") == "greeting" else "LLM"
+
+
 def print_answer(a: dict) -> None:
-    tag = "LLM" if a["ok"] else ("FALLBACK" if a.get("fallback") else "ERROR")
+    tag = answer_tag(a)
     print(f"ROBOT ({tag}, {a['latency_ms']:.0f} ms): {a['text']}", flush=True)
     if not a["ok"]:
         print(f"   [llm error] {a.get('error')}", flush=True)
@@ -112,7 +118,7 @@ def run_ros(args, ros_args) -> int:
                                      "latency_ms", "backend", "model")}
         msg["observation_status"] = a["context"]["observation_status"]
         pub.publish(String(data=json.dumps(msg, ensure_ascii=False)))
-        node.get_logger().info(f"ROBOT ({'LLM' if a['ok'] else 'fallback'} {a['latency_ms']:.0f} ms): {a['text']}"
+        node.get_logger().info(f"ROBOT ({answer_tag(a)} {a['latency_ms']:.0f} ms): {a['text']}"
                                + ("" if a["ok"] else f"  [error: {a.get('error')}]"))
 
     asker = AsyncAsker(agent, on_answer, int(agent.cfg["queue_size"]))
