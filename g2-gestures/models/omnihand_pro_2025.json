@@ -1,0 +1,407 @@
+{
+ "model": "omnihand_pro_2025",
+ "alias": "O12",
+ "sources": {
+  "urdf": "https://github.com/AgibotTech/agilink_omnihand_pro_description (Apache-2.0) commit 73e348e, urdf/omnihand_pro_*.urdf",
+  "sdk_limits": "https://github.com/AgibotTech/agilink_omnihand_sdk doc/en/API_PYTHON_O12.md (Joint Angle I/O Order)",
+  "mirror": "forward kinematics of both official URDFs (left = right mirrored in Y)"
+ },
+ "units": "rad",
+ "name_pattern": {
+  "right": "R_{name}_joint",
+  "left": "L_{name}_joint"
+ },
+ "active_order": [
+  "thumb_roll",
+  "thumb_abad",
+  "thumb_mcp",
+  "thumb_pip",
+  "index_abad",
+  "index_mcp",
+  "index_pip",
+  "middle_abad",
+  "middle_mcp",
+  "middle_pip",
+  "ring_mcp",
+  "pinky_mcp"
+ ],
+ "active": {
+  "thumb_roll": {
+   "index": 1,
+   "urdf_right": [
+    0.0,
+    0.73
+   ],
+   "urdf_left": [
+    -0.73,
+    0.0
+   ],
+   "sdk_right": [
+    0.0,
+    0.9424777960769379
+   ],
+   "velocity": 2.38,
+   "effort": 0.134,
+   "axis_right": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mirror_sign": -1
+  },
+  "thumb_abad": {
+   "index": 2,
+   "urdf_right": [
+    -0.94,
+    0.0
+   ],
+   "urdf_left": [
+    0.0,
+    0.94
+   ],
+   "sdk_right": [
+    -1.387536755335492,
+    0.0
+   ],
+   "velocity": 2.33,
+   "effort": 0.317,
+   "axis_right": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "mirror_sign": -1
+  },
+  "thumb_mcp": {
+   "index": 3,
+   "urdf_right": [
+    -0.85,
+    0.0
+   ],
+   "urdf_left": [
+    -0.85,
+    0.0
+   ],
+   "sdk_right": [
+    -0.8272860654453121,
+    0.0
+   ],
+   "velocity": 1.35,
+   "effort": 0.8,
+   "axis_right": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "mirror_sign": 1
+  },
+  "thumb_pip": {
+   "index": 4,
+   "urdf_right": [
+    -1.29,
+    0.0
+   ],
+   "urdf_left": [
+    -1.29,
+    0.0
+   ],
+   "sdk_right": [
+    -1.2915436464758039,
+    0.0
+   ],
+   "velocity": 1.87,
+   "effort": 0.92,
+   "axis_right": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "mirror_sign": 1
+  },
+  "index_abad": {
+   "index": 5,
+   "urdf_right": [
+    -0.26,
+    0.26
+   ],
+   "urdf_left": [
+    -0.26,
+    0.26
+   ],
+   "sdk_right": [
+    -0.2617993877991494,
+    0.2617993877991494
+   ],
+   "velocity": 2.16,
+   "effort": 1.001,
+   "axis_right": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mirror_sign": -1
+  },
+  "index_mcp": {
+   "index": 6,
+   "urdf_right": [
+    0.0,
+    1.33
+   ],
+   "urdf_left": [
+    0.0,
+    1.33
+   ],
+   "sdk_right": [
+    0.0,
+    1.3526301702956054
+   ],
+   "velocity": 2.22,
+   "effort": 0.42,
+   "axis_right": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "mirror_sign": 1
+  },
+  "index_pip": {
+   "index": 7,
+   "urdf_right": [
+    0.0,
+    1.48
+   ],
+   "urdf_left": [
+    0.0,
+    1.48
+   ],
+   "sdk_right": [
+    0.0,
+    1.530653753999027
+   ],
+   "velocity": 2.49,
+   "effort": 0.216,
+   "axis_right": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "mirror_sign": 1
+  },
+  "middle_abad": {
+   "index": 8,
+   "urdf_right": [
+    -0.26,
+    0.26
+   ],
+   "urdf_left": [
+    -0.26,
+    0.26
+   ],
+   "sdk_right": [
+    -0.2617993877991494,
+    0.2617993877991494
+   ],
+   "velocity": 2.16,
+   "effort": 1.031,
+   "axis_right": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "mirror_sign": -1
+  },
+  "middle_mcp": {
+   "index": 9,
+   "urdf_right": [
+    0.0,
+    1.33
+   ],
+   "urdf_left": [
+    0.0,
+    1.33
+   ],
+   "sdk_right": [
+    0.0,
+    1.3578661580515883
+   ],
+   "velocity": 2.22,
+   "effort": 0.413,
+   "axis_right": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "mirror_sign": 1
+  },
+  "middle_pip": {
+   "index": 10,
+   "urdf_right": [
+    0.0,
+    1.71
+   ],
+   "urdf_left": [
+    0.0,
+    1.71
+   ],
+   "sdk_right": [
+    0.0,
+    1.8151424220741028
+   ],
+   "velocity": 2.16,
+   "effort": 0.136,
+   "axis_right": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "mirror_sign": 1
+  },
+  "ring_mcp": {
+   "index": 11,
+   "urdf_right": [
+    0.0,
+    1.38
+   ],
+   "urdf_left": [
+    0.0,
+    1.38
+   ],
+   "sdk_right": [
+    0.0,
+    1.53588974175501
+   ],
+   "velocity": 2.54,
+   "effort": 0.444,
+   "axis_right": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "mirror_sign": 1
+  },
+  "pinky_mcp": {
+   "index": 12,
+   "urdf_right": [
+    0.0,
+    1.38
+   ],
+   "urdf_left": [
+    0.0,
+    1.38
+   ],
+   "sdk_right": [
+    0.0,
+    1.53588974175501
+   ],
+   "velocity": 2.54,
+   "effort": 0.444,
+   "axis_right": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "mirror_sign": 1
+  }
+ },
+ "passive": {
+  "thumb_dip": {
+   "mimic_of": "thumb_pip",
+   "multiplier": 0.8068,
+   "offset": 0.0,
+   "urdf_right": [
+    -1.31,
+    0.0
+   ],
+   "urdf_left": [
+    -1.31,
+    0.0
+   ],
+   "velocity": 1.9
+  },
+  "index_dip": {
+   "mimic_of": "index_pip",
+   "multiplier": 1.0362,
+   "offset": 0.0,
+   "urdf_right": [
+    0.0,
+    1.31
+   ],
+   "urdf_left": [
+    0.0,
+    1.31
+   ],
+   "velocity": 2.85
+  },
+  "middle_dip": {
+   "mimic_of": "middle_pip",
+   "multiplier": 1.0924,
+   "offset": 0.0,
+   "urdf_right": [
+    0.0,
+    1.31
+   ],
+   "urdf_left": [
+    0.0,
+    1.31
+   ],
+   "velocity": 2.48
+  },
+  "ring_pip": {
+   "mimic_of": "ring_mcp",
+   "multiplier": 0.877,
+   "offset": 0.0,
+   "urdf_right": [
+    0.0,
+    1.57
+   ],
+   "urdf_left": [
+    0.0,
+    1.57
+   ],
+   "velocity": 2.29
+  },
+  "ring_dip": {
+   "mimic_of": "ring_mcp",
+   "multiplier": 0.9394,
+   "offset": 0.0,
+   "urdf_right": [
+    0.0,
+    1.31
+   ],
+   "urdf_left": [
+    0.0,
+    1.31
+   ],
+   "velocity": 2.62
+  },
+  "pinky_pip": {
+   "mimic_of": "pinky_mcp",
+   "multiplier": 0.877,
+   "offset": 0.0,
+   "urdf_right": [
+    0.0,
+    1.57
+   ],
+   "urdf_left": [
+    0.0,
+    1.57
+   ],
+   "velocity": 2.29
+  },
+  "pinky_dip": {
+   "mimic_of": "pinky_mcp",
+   "multiplier": 0.9394,
+   "offset": 0.0,
+   "urdf_right": [
+    0.0,
+    1.31
+   ],
+   "urdf_left": [
+    0.0,
+    1.31
+   ],
+   "velocity": 2.62
+  }
+ },
+ "note": "URDF limits are tighter than the SDK table for several joints; validation uses the intersection, and at run time the limits of the loaded articulation."
+}

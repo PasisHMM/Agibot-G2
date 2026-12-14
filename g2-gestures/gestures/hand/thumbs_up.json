@@ -1,0 +1,33 @@
+{
+ "name": "thumbs_up",
+ "description": "Thumbs up: four fingers curled, thumb straight.",
+ "model": "omnihand_pro_2025",
+ "hands": [
+  "right",
+  "left"
+ ],
+ "convention": "right",
+ "units": "rad",
+ "source": "experimental",
+ "status": "unverified",
+ "keyframes": [
+  {
+   "joints": {
+    "thumb_roll": 0.0,
+    "thumb_abad": 0.0,
+    "thumb_mcp": 0.0,
+    "thumb_pip": 0.0,
+    "index_abad": 0.0,
+    "index_mcp": 1.25,
+    "index_pip": 1.35,
+    "middle_abad": 0.0,
+    "middle_mcp": 1.25,
+    "middle_pip": 1.55,
+    "ring_mcp": 1.3,
+    "pinky_mcp": 1.3
+   },
+   "duration_s": 1.0,
+   "hold_s": 0.0
+  }
+ ]
+}

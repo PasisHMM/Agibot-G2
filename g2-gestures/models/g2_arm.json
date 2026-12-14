@@ -1,0 +1,222 @@
+{
+ "model": "g2_arm",
+ "units": "rad",
+ "source": "https://github.com/AgibotTech/genie_sim_robot_model (Apache-2.0) commit fb6de33, robots/genie/g2/xacro/G2.arm.crs.urdf.xacro",
+ "note": "The official G2 descriptions use OmniPicker / SwiftPicker / Wuji end effectors; none includes OmniHand Pro 2025. Roles are guesses; directions of motion are unverified.",
+ "arms": {
+  "left": {
+   "arm_joint1": {
+    "name": "idx21_arm_l_joint1",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -3.0718,
+     3.0718
+    ],
+    "velocity": 3.9,
+    "effort": 108.0,
+    "role_guess": "shoulder (1st)"
+   },
+   "arm_joint2": {
+    "name": "idx22_arm_l_joint2",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -2.0595,
+     2.0595
+    ],
+    "velocity": 3.9,
+    "effort": 108.0,
+    "role_guess": "shoulder (2nd)"
+   },
+   "arm_joint3": {
+    "name": "idx23_arm_l_joint3",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -3.0718,
+     3.0718
+    ],
+    "velocity": 3.6,
+    "effort": 35.0,
+    "role_guess": "upper-arm rotation"
+   },
+   "arm_joint4": {
+    "name": "idx24_arm_l_joint4",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -2.4959,
+     1.0123
+    ],
+    "velocity": 3.6,
+    "effort": 35.0,
+    "role_guess": "elbow"
+   },
+   "arm_joint5": {
+    "name": "idx25_arm_l_joint5",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -3.0718,
+     3.0718
+    ],
+    "velocity": 4.7,
+    "effort": 18.0,
+    "role_guess": "forearm rotation"
+   },
+   "arm_joint6": {
+    "name": "idx26_arm_l_joint6",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -1.0123,
+     1.0123
+    ],
+    "velocity": 4.7,
+    "effort": 18.0,
+    "role_guess": "wrist (1st)"
+   },
+   "arm_joint7": {
+    "name": "idx27_arm_l_joint7",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -1.5359,
+     1.5359
+    ],
+    "velocity": 4.7,
+    "effort": 18.0,
+    "role_guess": "wrist (2nd)"
+   }
+  },
+  "right": {
+   "arm_joint1": {
+    "name": "idx61_arm_r_joint1",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -3.0718,
+     3.0718
+    ],
+    "velocity": 3.9,
+    "effort": 108.0,
+    "role_guess": "shoulder (1st)"
+   },
+   "arm_joint2": {
+    "name": "idx62_arm_r_joint2",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -2.0595,
+     2.0595
+    ],
+    "velocity": 3.9,
+    "effort": 108.0,
+    "role_guess": "shoulder (2nd)"
+   },
+   "arm_joint3": {
+    "name": "idx63_arm_r_joint3",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -3.0718,
+     3.0718
+    ],
+    "velocity": 3.6,
+    "effort": 35.0,
+    "role_guess": "upper-arm rotation"
+   },
+   "arm_joint4": {
+    "name": "idx64_arm_r_joint4",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -2.4959,
+     1.0123
+    ],
+    "velocity": 3.6,
+    "effort": 35.0,
+    "role_guess": "elbow"
+   },
+   "arm_joint5": {
+    "name": "idx65_arm_r_joint5",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -3.0718,
+     3.0718
+    ],
+    "velocity": 4.7,
+    "effort": 18.0,
+    "role_guess": "forearm rotation"
+   },
+   "arm_joint6": {
+    "name": "idx66_arm_r_joint6",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -1.0123,
+     1.0123
+    ],
+    "velocity": 4.7,
+    "effort": 18.0,
+    "role_guess": "wrist (1st)"
+   },
+   "arm_joint7": {
+    "name": "idx67_arm_r_joint7",
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "limits": [
+     -1.5359,
+     1.5359
+    ],
+    "velocity": 4.7,
+    "effort": 18.0,
+    "role_guess": "wrist (2nd)"
+   }
+  }
+ }
+}

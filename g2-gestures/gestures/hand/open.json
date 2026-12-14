@@ -1,0 +1,33 @@
+{
+ "name": "open",
+ "description": "Open hand: all 12 active joints at 0 (URDF zero pose, fingers straight).",
+ "model": "omnihand_pro_2025",
+ "hands": [
+  "right",
+  "left"
+ ],
+ "convention": "right",
+ "units": "rad",
+ "source": "experimental",
+ "status": "unverified",
+ "keyframes": [
+  {
+   "joints": {
+    "thumb_roll": 0.0,
+    "thumb_abad": 0.0,
+    "thumb_mcp": 0.0,
+    "thumb_pip": 0.0,
+    "index_abad": 0.0,
+    "index_mcp": 0.0,
+    "index_pip": 0.0,
+    "middle_abad": 0.0,
+    "middle_mcp": 0.0,
+    "middle_pip": 0.0,
+    "ring_mcp": 0.0,
+    "pinky_mcp": 0.0
+   },
+   "duration_s": 1.0,
+   "hold_s": 0.0
+  }
+ ]
+}

@@ -1,0 +1,43 @@
+{
+ "name": "peace",
+ "description": "Peace sign: index and middle straight and spread (V), ring and pinky curled, thumb over them.",
+ "model": "omnihand_pro_2025",
+ "hands": [
+  "right",
+  "left"
+ ],
+ "convention": "right",
+ "units": "rad",
+ "source": "experimental",
+ "status": "unverified",
+ "keyframes": [
+  {
+   "joints": {
+    "index_abad": -0.2,
+    "index_mcp": 0.0,
+    "index_pip": 0.0,
+    "middle_abad": 0.2,
+    "middle_mcp": 0.0,
+    "middle_pip": 0.0,
+    "ring_mcp": 1.3,
+    "pinky_mcp": 1.3,
+    "thumb_roll": 0.0,
+    "thumb_abad": 0.0,
+    "thumb_mcp": 0.0,
+    "thumb_pip": 0.0
+   },
+   "duration_s": 0.8,
+   "hold_s": 0.0
+  },
+  {
+   "joints": {
+    "thumb_roll": 0.55,
+    "thumb_abad": -0.7,
+    "thumb_mcp": -0.35,
+    "thumb_pip": -0.8
+   },
+   "duration_s": 0.6,
+   "hold_s": 0.0
+  }
+ ]
+}

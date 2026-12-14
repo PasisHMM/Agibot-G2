@@ -1,0 +1,33 @@
+{
+ "name": "pinch",
+ "description": "Pinch: thumb tip towards the index tip, other fingers nearly straight.",
+ "model": "omnihand_pro_2025",
+ "hands": [
+  "right",
+  "left"
+ ],
+ "convention": "right",
+ "units": "rad",
+ "source": "experimental",
+ "status": "unverified",
+ "keyframes": [
+  {
+   "joints": {
+    "thumb_roll": 0.6,
+    "thumb_abad": -0.75,
+    "thumb_mcp": -0.25,
+    "thumb_pip": -0.45,
+    "index_abad": 0.0,
+    "index_mcp": 0.75,
+    "index_pip": 0.55,
+    "middle_abad": 0.0,
+    "middle_mcp": 0.2,
+    "middle_pip": 0.2,
+    "ring_mcp": 0.2,
+    "pinky_mcp": 0.2
+   },
+   "duration_s": 1.2,
+   "hold_s": 0.0
+  }
+ ]
+}

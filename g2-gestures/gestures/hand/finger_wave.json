@@ -1,0 +1,95 @@
+{
+ "name": "finger_wave",
+ "description": "Dynamic: fingers bend and extend one after another (index, middle, ring, pinky, thumb).",
+ "model": "omnihand_pro_2025",
+ "hands": [
+  "right",
+  "left"
+ ],
+ "convention": "right",
+ "units": "rad",
+ "source": "experimental",
+ "status": "unverified",
+ "keyframes": [
+  {
+   "joints": {
+    "thumb_roll": 0.0,
+    "thumb_abad": 0.0,
+    "thumb_mcp": 0.0,
+    "thumb_pip": 0.0,
+    "index_abad": 0.0,
+    "index_mcp": 0.0,
+    "index_pip": 0.0,
+    "middle_abad": 0.0,
+    "middle_mcp": 0.0,
+    "middle_pip": 0.0,
+    "ring_mcp": 0.0,
+    "pinky_mcp": 0.0
+   },
+   "duration_s": 0.8,
+   "hold_s": 0.2
+  },
+  {
+   "joints": {
+    "index_mcp": 1.2,
+    "index_pip": 1.3
+   },
+   "duration_s": 0.6,
+   "hold_s": 0.1
+  },
+  {
+   "joints": {
+    "index_mcp": 0.0,
+    "index_pip": 0.0,
+    "middle_mcp": 1.2,
+    "middle_pip": 1.5
+   },
+   "duration_s": 0.6,
+   "hold_s": 0.1
+  },
+  {
+   "joints": {
+    "middle_mcp": 0.0,
+    "middle_pip": 0.0,
+    "ring_mcp": 1.3
+   },
+   "duration_s": 0.6,
+   "hold_s": 0.1
+  },
+  {
+   "joints": {
+    "ring_mcp": 0.0,
+    "pinky_mcp": 1.3
+   },
+   "duration_s": 0.6,
+   "hold_s": 0.1
+  },
+  {
+   "joints": {
+    "pinky_mcp": 0.0,
+    "thumb_mcp": -0.6,
+    "thumb_pip": -1.0
+   },
+   "duration_s": 0.6,
+   "hold_s": 0.1
+  },
+  {
+   "joints": {
+    "thumb_roll": 0.0,
+    "thumb_abad": 0.0,
+    "thumb_mcp": 0.0,
+    "thumb_pip": 0.0,
+    "index_abad": 0.0,
+    "index_mcp": 0.0,
+    "index_pip": 0.0,
+    "middle_abad": 0.0,
+    "middle_mcp": 0.0,
+    "middle_pip": 0.0,
+    "ring_mcp": 0.0,
+    "pinky_mcp": 0.0
+   },
+   "duration_s": 0.8,
+   "hold_s": 0.0
+  }
+ ]
+}
