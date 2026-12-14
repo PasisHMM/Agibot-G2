@@ -18,8 +18,9 @@ Added 2026-12-14 (Isaac Sim + YOLO + Llama demo, see docs/ISAAC_SIM_LLAMA_LAB_TU
   * --scene basic|extended|group|distance_eval|file.json  people from configs/scenes/ (sim/scenes.py),
     writes <out>/scene_config.json and <out>/ground_truth.json (evaluation only, never a perception input)
   * --lighting default|bright|dim|warm|side
-  * --animation auto|none: idle animation through the Isaac Sim animation graph (omni.anim.graph.core +
-    People/Characters/Biped_Setup.usd). Result is logged ("animation: ..."); without it people stay in T-pose
+  * --pose arms_down|original (default arms_down): static arms-down pose authored with plain UsdSkel
+    (sim/armpose.py: one SkelAnimation per character, bound via skel:animationSource; no animation graph).
+    Result is logged ("pose: ..."); if it fails the character keeps its original T-pose (degraded mode)
   * --cam-motion manual + camera control over UDP 127.0.0.1:--control-port (sim/camctl.py; used by
     camera_teleop.py, the dashboard and sim/camera_bridge.py for ROS 2), optional --sim-keys (arrow keys)
   * --camera mounted: a camera attached to a robot link (--mount-link, --mount-offset); it moves with the
@@ -115,9 +116,11 @@ def parse_args():
     ap.add_argument("--dwell", type=float, default=None, help="sweep: seconds the camera stays on each person (default 8)")
     ap.add_argument("--scene", default="", help="basic | extended | group | distance_eval | path/to/scene.json")
     ap.add_argument("--lighting", default=None, help="default | bright | dim | warm | side (default: scene's)")
-    ap.add_argument("--animation", default="auto", choices=["auto", "none"],
-                    help="auto = idle animation via the animation graph (if available); none = original T-pose")
-    ap.add_argument("--biped-usd", default="", help="animation graph USD (default <assets>/Isaac/People/Characters/Biped_Setup.usd)")
+    ap.add_argument("--pose", default="arms_down", choices=["arms_down", "original"],
+                    help="arms_down = static pose with lowered arms (UsdSkel); original = the asset's T-pose")
+    ap.add_argument("--arm-angle", type=float, default=12.0, help="arms_down: angle of the arms from vertical, outwards [deg]")
+    ap.add_argument("--arm-joints", default="", help="arms_down: override joint names, e.g. 'L=L_Upperarm,R=R_Upperarm'")
+    ap.add_argument("--animation", default=None, choices=["auto", "none"], help=argparse.SUPPRESS)  # old name
     ap.add_argument("--control-port", type=int, default=camctl.DEFAULT_PORT, help="UDP camera control port (0 = off)")
     ap.add_argument("--sim-keys", action="store_true", help="arrow keys in the Isaac Sim window turn/tilt the camera")
     ap.add_argument("--turn-speed", type=float, default=30.0, help="sweep/spin: turning speed [deg/s]")
@@ -131,6 +134,8 @@ def parse_args():
 
 
 ARGS = parse_args()
+if ARGS.animation is not None:            # backward compatibility with the earlier option name
+    ARGS.pose = "original" if ARGS.animation == "none" else "arms_down"
 os.makedirs(ARGS.out, exist_ok=True)
 SCENE = None
 if ARGS.scene:
@@ -651,65 +656,61 @@ elif ARGS.people == "billboard":
 LOG["people"] = inventory
 
 
-# ---------------------------------------------------------------------------------------------- animation
-def setup_idle_animation() -> dict:
-    """Idle animation for all characters through the animation graph used by Isaac Sim's people tools:
-    reference People/Characters/Biped_Setup.usd, find its AnimationGraph prim and apply the
-    AnimationGraphAPI to every character SkelRoot (ApplyAnimationGraphAPICommand). The graph's default
-    state is idle (arms down). Every step is logged; any failure leaves the T-pose and says so."""
-    info = {"requested": ARGS.animation, "status": "not attempted"}
-    person_prims = [stage.GetPrimAtPath(pth) for pth in inventory if pth.startswith("/World/Person")]
-    if ARGS.animation == "none" or not person_prims:
-        info["status"] = "disabled" if ARGS.animation == "none" else "no characters"
+# ---------------------------------------------------------------------------------------------- static pose
+def apply_pose() -> dict:
+    """Arms-down pose for every character (sim/armpose.py). Any failure leaves that character unchanged."""
+    info = {"requested": ARGS.pose, "arm_angle_deg": ARGS.arm_angle, "characters": {}}
+    person_paths = [pth for pth in inventory if pth.startswith("/World/Person")]
+    if ARGS.pose == "original" or not person_paths:
+        info["status"] = "original pose (requested)" if ARGS.pose == "original" else "no characters"
         return info
+    override = dict(kv.split("=", 1) for kv in ARGS.arm_joints.split(",") if "=" in kv) or None
     try:
-        info["anim_graph_ext"] = bool(ext_mgr.set_extension_enabled_immediate("omni.anim.graph.core", True))
-        for _ in range(5):
-            app.update()
-        url = ARGS.biped_usd or f"{ROOT}/Isaac/People/Characters/Biped_Setup.usd"
-        info["biped_usd"] = url
-        bp = stage.DefinePrim("/World/Characters/Biped_Setup", "Xform")
-        bp.GetReferences().AddReference(url)
-        for _ in range(5):
-            app.update()
-        graphs = [q for q in Usd.PrimRange(bp) if q.GetTypeName() == "AnimationGraph"]
-        if not graphs:
-            stage.RemovePrim("/World/Characters/Biped_Setup")
-            info.update(status="FAILED", error=f"no AnimationGraph prim in {url} (asset missing / not loadable)")
-            return info
-        UsdGeom.Imageable(bp).MakeInvisible()  # only its graph is needed, not its preview skeleton
-        skelroots = [q.GetPath() for pr in person_prims for q in Usd.PrimRange(pr) if q.IsA(UsdSkel.Root)]
-        info["skelroots"] = [str(x) for x in skelroots]
-        if not skelroots:
-            info.update(status="FAILED", error="characters have no UsdSkel.Root")
-            return info
-        import omni.kit.commands
-        omni.kit.commands.execute("ApplyAnimationGraphAPICommand", paths=list(skelroots),
-                                  animation_graph_path=graphs[0].GetPath())
-        applied = [str(x) for x in skelroots
-                   if "AnimationGraphAPI" in str(stage.GetPrimAtPath(x).GetAppliedSchemas())]
-        info["graph"] = str(graphs[0].GetPath())
-        info["applied_to"] = applied
-        info["status"] = "applied" if applied else "FAILED"
-        if not applied:
-            info["error"] = "ApplyAnimationGraphAPICommand ran but no SkelRoot has AnimationGraphAPI"
+        import armpose
     except Exception as e:
-        info.update(status="FAILED", error=repr(e))
+        info["status"] = f"FAILED: cannot import sim/armpose.py ({e!r})"
+        return info
+    n_ok = 0
+    for pth in person_paths:
+        roots = [q for q in Usd.PrimRange(stage.GetPrimAtPath(pth)) if q.IsA(UsdSkel.Root)]
+        if not roots:
+            info["characters"][pth] = {"error": "no SkelRoot"}
+            continue
+        res = []
+        for k, r in enumerate(roots):
+            try:
+                res.append(armpose.apply_arms_down(stage, r, f"/World/Poses/{pth.split('/')[-1]}_arms_down_{k}",
+                                                   ARGS.arm_angle, override))
+            except Exception as e:
+                res.append({"skelroot": str(r.GetPath()), "error": repr(e)})
+        info["characters"][pth] = res
+        ok = any(sk.get("applied") and sk.get("check", {}).get("ok") for x in res for sk in x.get("skeletons", []))
+        n_ok += ok
+        detail = "; ".join(f"{sk.get('joints_found')} changed={[c['side'] for c in sk.get('changed', [])]} "
+                           f"check={sk.get('check', {})} {sk.get('error', '')}"
+                           for x in res for sk in x.get("skeletons", [])) or str(res)
+        log(f"pose {pth}: {'arms_down OK' if ok else 'NOT applied'} | {detail[:400]}")
+    info["status"] = f"arms_down applied to {n_ok} of {len(person_paths)} characters"
+    info["n_ok"], info["n"] = n_ok, len(person_paths)
     return info
 
 
-ANIM = setup_idle_animation()
-LOG["animation"] = ANIM
-if ANIM["status"] == "applied":
-    log(f"animation: idle graph applied to {len(ANIM['applied_to'])} character(s); check the arms in the view "
-        f"(perception reports arm_pose per person)")
+POSE = apply_pose()
+LOG["pose"] = POSE
+for _ in range(3):
+    app.update()
+if POSE.get("n") and POSE.get("n_ok") == POSE["n"]:
+    log(f"pose: {POSE['status']} (USD data checked: elbows below shoulders); verify in the view / arm_pose column")
+elif ARGS.pose == "arms_down":
+    log(f"pose: {POSE['status']} -> DEGRADED MODE for the others: original T-pose (see scene_inventory.json 'pose')")
 else:
-    log(f"animation: {ANIM['status']} {ANIM.get('error', '')} -> DEGRADED MODE: characters stay in T-pose")
+    log(f"pose: {POSE['status']}")
 
 if SCENE is not None:
     loaded = {info.get("index") for info in inventory.values()}
     gt = scenes.ground_truth(SCENE)
     gt["people"] = [dict(p, loaded=p["person"] in loaded) for p in gt["people"]]
+    gt["pose"] = {"requested": ARGS.pose, "status": POSE.get("status"), "arm_angle_deg": ARGS.arm_angle}
     gt["camera"] = {"kind": CAM_KIND, "virtual_x": ARGS.cam_x, "height": ARGS.cam_height, "hfov_deg": round(camctl.hfov_deg(), 2)}
     with open(os.path.join(ARGS.out, "ground_truth.json"), "w") as fh:
         json.dump(gt, fh, indent=1)
@@ -802,8 +803,16 @@ def camera_xy(yaw):
 
 def camera_state():
     st = CTRL.state()
+    try:  # actual camera prim pose in the world (what the render product sees)
+        m = UsdGeom.Xformable(stage.GetPrimAtPath(cam_path)).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+        st["camera_world"] = {"prim": cam_path, "position_m": [round(v, 3) for v in m.ExtractTranslation()],
+                              "forward": [round(v, 3) for v in m.TransformDir(Gf.Vec3d(0, 0, -1)).GetNormalized()]}
+    except Exception as e:
+        st["camera_world"] = {"prim": cam_path, "error": repr(e)}
     st.update(camera_kind=CAM_KIND, attached_to_robot=CAM_KIND in ("mounted", "robot"),
               robot_turns=robot_yaw_op is not None,
+              yaw_supported=cam_xf_op is not None or robot_yaw_op is not None,
+              tilt_supported=cam_xf_op is not None,
               in_view_ground_truth=camctl.visible_people(GT_XY, camera_xy(st["yaw_deg"]), st["yaw_deg"], HFOV))
     return st
 
