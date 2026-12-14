@@ -1,9 +1,12 @@
 # Local Llama settings for llm_bridge.py / g2_shirt_color/llm.py. No cloud API, no API key.
-# Model ids checked on ollama.com/library (2026-12-14): llama3.2:3b (2.0 GB), llama3.1:8b (4.9 GB).
+# Model ids checked on ollama.com/library (2026-12-14): llama3.2:3b (2.0 GB), llama3.1:8b (4.9 GB), llama3.3:70b (43 GB).
+# Lab PC (RTX 6000 Ada, 48 GB): llama3.3:70b is installed in the host's Ollama service (systemd 'ollama', starts at
+# boot, models in /usr/share/ollama/.ollama/models). Strongest Llama that fits next to Isaac Sim; llama4:scout (67 GB)
+# and larger do not fit in GPU memory. Laptop / small GPU: use llama3.2:3b (demo_full.sh --model llama3.2:3b).
 backend: ollama                  # ollama | openai_compat (llama.cpp llama-server) | mock
 ollama:
   host: http://127.0.0.1:11434   # Ollama on the host; the Genie Sim container uses --network host
-  model: llama3.2:3b             # lighter default; llama3.1:8b = better answers, more VRAM
+  model: llama3.3:70b            # lab PC; lighter: llama3.1:8b (4.9 GB) or llama3.2:3b (2.0 GB)
   keep_alive: 30m                # keep the model loaded between questions
   options:
     temperature: 0.2
@@ -13,7 +16,7 @@ ollama:
 openai_compat:
   base_url: http://127.0.0.1:8081/v1
   model: local
-timeout_s: 30                    # per question; the first question also loads the model (can take 10-60 s)
+timeout_s: 120                   # per question; the first question also loads the model (70b: up to ~1-2 min)
 history_turns: 6                 # dialogue turns kept as context
 max_response_chars: 600
 stale_after_s: 3.0               # perception older than this is "stale" and never described as current

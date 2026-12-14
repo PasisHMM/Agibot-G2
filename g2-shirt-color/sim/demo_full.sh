@@ -18,7 +18,7 @@
 #   --dwell S             sweep: seconds per person
 #   --headless            no Isaac Sim window
 #   --no-llm              YOLO only (template answers)
-#   --model NAME          Ollama model (default from configs/llm.yaml: llama3.2:3b)
+#   --model NAME          Ollama model (default from configs/llm.yaml: llama3.3:70b)
 #   --ollama-host URL     default $OLLAMA_HOST or http://127.0.0.1:11434
 #   --pull-model          download the model through the Ollama API if it is missing (needs internet)
 #   --llm-cpu             run Llama on the CPU (frees GPU memory)
@@ -183,7 +183,7 @@ EOF
   else
     if ! tr ' ' '\n' <<<"$TAGS" | grep -qxF -e "$MODEL_NAME" -e "$MODEL_NAME:latest"; then
       if [ "$PULL" = 1 ]; then
-        say "pulling $MODEL_NAME through the Ollama API (2-5 GB, needs internet) ..."
+        say "pulling $MODEL_NAME through the Ollama API (2-43 GB, needs internet) ..."
         $PY - "$OLLAMA_URL" "$MODEL_NAME" <<'EOF' || warn "pull failed"
 import json, sys, urllib.request
 req = urllib.request.Request(sys.argv[1].rstrip("/") + "/api/pull", json.dumps({"model": sys.argv[2], "stream": False}).encode(),
@@ -195,7 +195,7 @@ EOF
          (or rerun with --pull-model). Continuing with the template fallback."
       fi
     fi
-    say "warming up $MODEL_NAME (loads the model; first time 10-60 s) ..."
+    say "warming up $MODEL_NAME (loads the model; first time 10-120 s) ..."
     if timeout 240 $PY llm_bridge.py --check "${LLM_ARGS[@]}" > "$OUT/llm_check.log" 2>&1; then
       LLM_OK=1; ok "Llama: $(grep -m1 'ROBOT' "$OUT/llm_check.log")"
     else
