@@ -786,13 +786,43 @@ GT_XY = [{"person": info.get("index", k), "x": info["position"][0], "y": info["p
           "label": TARGETS[k][2]} for k, info in enumerate(inventory.values())]
 
 
+CAM_PRIM = stage.GetPrimAtPath(cam_path)
+LAST_CAM_WORLD = None  # camera world matrix this script wrote last (to notice viewport drags)
+
+
+def cam_world_matrix():
+    return UsdGeom.Xformable(CAM_PRIM).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+
+
 def apply_camera(yaw, pitch):
+    global LAST_CAM_WORLD
     if CAM_KIND == "mounted" and mounted_local is not None:
         cam_xf_op.Set(mounted_local(pitch))
     elif cam_xf_op is not None:
         cam_xf_op.Set(cam_matrix(yaw, pitch))
     if robot_yaw_op is not None:
         robot_yaw_op.Set(float(yaw))
+    if CAM_KIND == "virtual" and cam_xf_op is not None:
+        LAST_CAM_WORLD = cam_world_matrix()
+
+
+def adopt_viewport_drag() -> bool:
+    """Manual / static mode, virtual camera: if the camera prim was moved from outside this script (mouse drag in
+    the Isaac Sim viewport while looking through the head camera), take over its direction as the new yaw / pitch
+    instead of snapping it back. The camera stays on the robot head circle; only its direction is kept."""
+    if CAM_KIND != "virtual" or cam_xf_op is None or LAST_CAM_WORLD is None or CTRL.mode not in ("manual", "static"):
+        return False
+    m = cam_world_matrix()
+    if max(abs(m[i][j] - LAST_CAM_WORLD[i][j]) for i in range(4) for j in range(4)) < 1e-4:
+        return False
+    f = m.TransformDir(Gf.Vec3d(0, 0, -1)).GetNormalized()
+    yaw = math.degrees(math.atan2(f[1], f[0]))
+    pitch = -math.degrees(math.asin(max(-1.0, min(1.0, f[2]))))
+    mode = CTRL.mode
+    CTRL.command({"cmd": "set", "yaw": yaw, "pitch": pitch})
+    CTRL.mode = mode  # a drag in static mode keeps it static
+    UsdGeom.Xformable(CAM_PRIM).SetXformOpOrder([cam_xf_op])  # drop ops the viewport may have added
+    return True
 
 
 def camera_xy(yaw):
@@ -858,6 +888,7 @@ state_fh = open(os.path.join(ARGS.out, "camera_state.jsonl"), "a")
 last_state_t = 0.0
 
 n, saved, t0 = 0, 0, time.time()
+LAST_DRAG_LOG_T = 0.0
 try:
     while app.is_running():
         if UDP is not None:
@@ -871,7 +902,12 @@ try:
                     UDP.reply(addr, {"ok": False, "error": str(e)})
         while KEYS:
             CTRL.command(KEYS.pop(0))
-        if MOVING:
+        if adopt_viewport_drag():
+            now_t = time.time()
+            if now_t - LAST_DRAG_LOG_T > 1.0:
+                LAST_DRAG_LOG_T = now_t
+                log(f"camera moved in the viewport -> yaw {CTRL.yaw:.1f} pitch {CTRL.pitch:.1f} (kept)")
+        if MOVING or CAM_KIND == "virtual":
             yaw, pitch = CTRL.step()
             apply_camera(yaw, pitch)
             for ev in CTRL.events:
