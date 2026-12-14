@@ -140,6 +140,6 @@ ros2 run rqt_image_view rqt_image_view /shirt_color/annotated      # if rqt is i
 | `ROS 2 publishing FAILED` | Use `--no-ros --save-every 30` and `run_images.py outputs/sim_frames`. That is the same analysis, just offline. |
 | Topic exists but the node gets nothing | Both sides must use the same RMW. Inside the container the profile sets Cyclone DDS on loopback, so start everything from `geniesim docker5.1 into` or `run_sim.sh`. If needed, `export RMW_IMPLEMENTATION=rmw_fastrtps_cpp` in **both** shells. |
 | People seen from behind / sideways | Use `--char-forward=-x` (or `=+x`, `=+y`). The default `-y` was correct on Isaac Sim 5.1. |
-| People in T-pose | The characters are loaded without animation. YOLO-pose usually still finds them. A standing animation would need binding an animation clip, which is not implemented. |
+| People in T-pose | `--animation auto` (default since 2026-12-14) tries the Isaac Sim animation graph (idle). If `sim.log` says `DEGRADED MODE`, they stay in T-pose; YOLO-pose usually still finds them. See ISAAC_SIM_LLAMA_LAB_TUTORIAL.md, S2 |
 | Robot stands in the camera view / robot head camera points elsewhere | Use `--camera virtual` (default), or `--no-robot`. |
 | `geniesim benchmark run` now uses Isaac 6.2 (Genie Sim 3.6.0) | Not relevant here: our script always runs under `omni_python`. In `geniesim3` that is 5.1; to use 6.2, run it with `python3` instead. |

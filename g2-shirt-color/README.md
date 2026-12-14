@@ -11,6 +11,9 @@ and turns it into a sentence such as *"Hello Anna, nice to meet you! You have a 
 
 SF09 "Unboxing Humanoid Robot", Smart Factory, OTH Amberg-Weiden.
 
+**Isaac Sim + YOLO + local Llama demo** (scenes, camera control, perception schema, Llama bridge, dashboard,
+one-command start `sim/demo_full.sh`): see [docs/ISAAC_SIM_LLAMA_LAB_TUTORIAL.md](docs/ISAAC_SIM_LLAMA_LAB_TUTORIAL.md).
+
 ## How it works ("YOLO + our module")
 
 1. **Person + keypoints**: Ultralytics YOLO-pose (`yolov8n-pose.pt`, optional `yolov8s-pose.pt`).
