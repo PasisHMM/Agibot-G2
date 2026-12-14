@@ -72,6 +72,7 @@ class ShirtColorNode(Node):
         perception_log = p("perception_log", "").value
         metrics_csv = p("metrics_csv", "").value
         self.max_saved = int(p("max_saved_frames", 2000).value)
+        self.stall_s = float(p("stall_resubscribe_s", 5.0).value)  # 0 = no camera watchdog
         self.n_saved = 0
         if self.mode not in ("continuous", "on_demand"):
             raise ValueError("mode must be 'continuous' or 'on_demand'")
@@ -111,8 +112,11 @@ class ShirtColorNode(Node):
         self.n_processed = 0
 
         sensor_cb = MutuallyExclusiveCallbackGroup()
-        self.create_subscription(Image, self.image_topic, self.on_image, qos_profile_sensor_data,
-                                 callback_group=sensor_cb)
+        self.sensor_cb = sensor_cb
+        self.sub_image = self.create_subscription(Image, self.image_topic, self.on_image, qos_profile_sensor_data,
+                                                  callback_group=sensor_cb)
+        self.last_frame_t = time.monotonic()
+        self.n_resub = 0
         if self.depth_topic:
             self.create_subscription(Image, self.depth_topic, self.on_depth, qos_profile_sensor_data,
                                      callback_group=sensor_cb)
@@ -139,6 +143,7 @@ class ShirtColorNode(Node):
             return
         with self.cv:
             self.seq += 1
+            self.last_frame_t = time.monotonic()
             self.latest = (bgr, self.latest_depth, msg.header, self.seq)
             self.cv.notify_all()
         if self.seq == 1:  # proves which camera / encoding / size reaches YOLO, and catches black frames
@@ -153,6 +158,19 @@ class ShirtColorNode(Node):
             self.latest_depth = depth_to_meters(msg)
         except ValueError as e:
             self.get_logger().error(str(e), throttle_duration_sec=5.0)
+
+    def resubscribe(self) -> None:
+        """Camera watchdog: frames were arriving and then stopped (seen in Isaac Sim runs: the topic keeps
+        publishing but the executor no longer delivers it). Recreate the image subscription."""
+        self.n_resub += 1
+        self.get_logger().warn(f"no camera frame for {self.stall_s:.0f} s on {self.image_topic} after "
+                               f"{self.seq} frames -> re-subscribing (#{self.n_resub})")
+        try:
+            self.destroy_subscription(self.sub_image)
+        except Exception as e:
+            self.get_logger().error(f"could not drop the old image subscription: {e!r}")
+        self.sub_image = self.create_subscription(Image, self.image_topic, self.on_image, qos_profile_sensor_data,
+                                                  callback_group=self.sensor_cb)
 
     def start_burst(self, name: str | None) -> dict:
         b = {"name": name, "frames": [], "depths": [], "done": threading.Event(), "result": None}
@@ -187,6 +205,10 @@ class ShirtColorNode(Node):
             with self.cv:
                 self.cv.wait_for(lambda: not self.running or (self.latest and self.latest[3] != last_seq), 0.5)
                 if not self.latest or self.latest[3] == last_seq:
+                    if (self.running and self.seq > 0 and self.stall_s > 0
+                            and time.monotonic() - self.last_frame_t > self.stall_s):
+                        self.last_frame_t = time.monotonic()  # next retry after another stall_s
+                        self.resubscribe()
                     continue
                 bgr, depth, header, last_seq = self.latest
                 burst = self.burst

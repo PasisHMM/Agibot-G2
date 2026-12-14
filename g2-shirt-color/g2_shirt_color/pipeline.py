@@ -56,7 +56,10 @@ class ShirtColorYOLO:
 
     def device_info(self) -> str:
         """Device the model actually runs on (valid after the first inference)."""
-        try:
+        try:  # the predictor holds the copy that actually runs (with device=auto it is moved to the GPU)
+            pred = getattr(self.model, "predictor", None)
+            if pred is not None and getattr(pred, "device", None) is not None:
+                return str(pred.device)
             return str(next(self.model.model.parameters()).device)
         except Exception:
             return "unknown"
