@@ -141,6 +141,12 @@ class ShirtColorNode(Node):
             self.seq += 1
             self.latest = (bgr, self.latest_depth, msg.header, self.seq)
             self.cv.notify_all()
+        if self.seq == 1:  # proves which camera / encoding / size reaches YOLO, and catches black frames
+            mean = float(bgr.mean())
+            self.get_logger().info(f"first frame: {msg.width}x{msg.height} encoding={msg.encoding} "
+                                   f"frame_id={msg.header.frame_id!r} mean brightness {mean:.1f}")
+            if mean < 3.0:
+                self.get_logger().warn("BLACK FRAME: the first camera image is (almost) black")
 
     def on_depth(self, msg: Image) -> None:
         try:

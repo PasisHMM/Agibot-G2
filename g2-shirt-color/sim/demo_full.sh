@@ -7,10 +7,14 @@
 # Options
 #   --scene NAME|FILE     basic (3 people) | extended (6) | group (5 in view) | distance_eval | path.json
 #   --camera-mode M       static | manual | sweep | spin        (default: the scene's mode)
-#   --camera K            virtual (default) | robot (USD head camera) | mounted (attached to --mount-link)
-#   --mount-link PRIM     for --camera mounted (default /genie/head_link3)
+#   --camera K            virtual (default) | mounted (attached to --mount-link) | robot (USD camera prim)
+#   --mount-link PRIM     for --camera mounted (default /genie/head_link3; check sim.log "robot link" lines)
+#   --mount-offset X,Y,Z  for --camera mounted, offset from the link origin in metres (default 0.1,0,0)
+#   --camera-path PRIM    for --camera robot (default /genie/head_link3/head_front_Camera)
 #   --lighting P          default | bright | dim | warm | side
-#   --animation A         auto (idle animation, default) | none (original T-pose)
+#   --pose P              arms_down (default, static lowered arms) | original (asset T-pose)
+#   --arm-angle DEG       arms_down: arm angle from vertical, outwards (default 12)
+#   --sim-only            only Isaac Sim + camera control (no YOLO, no Llama, no dashboard)
 #   --dwell S             sweep: seconds per person
 #   --headless            no Isaac Sim window
 #   --no-llm              YOLO only (template answers)
@@ -31,33 +35,40 @@
 cd "$(dirname "$0")/.." || exit 1
 G2SC=$(pwd)
 ALL_ARGS=("$@")
-SCENE=basic; CAM_MODE=""; CAMERA=virtual; MOUNT_LINK=/genie/head_link3; LIGHTING=""; ANIMATION=auto; DWELL=""
+SCENE=basic; CAM_MODE=""; CAMERA=virtual; MOUNT_LINK=/genie/head_link3; MOUNT_OFFSET=""; CAMERA_PATH=""
+LIGHTING=""; POSE=arms_down; ARM_ANGLE=""; DWELL=""; SIM_ONLY=0
 HEADLESS=""; LLM=1; MODEL=""; OLLAMA_URL="${OLLAMA_HOST:-http://127.0.0.1:11434}"; PULL=0; LLM_CPU=0
 YOLO_DEVICE=""; DASH=1; DASH_PORT="${G2SC_DASHBOARD_PORT:-8080}"; VIEWER=1; REC_EVERY=10; MAX_FRAMES=2000
 MINUTES=0; CHECK_ONLY=0
-usage() { sed -n '2,31p' "$0"; }
+usage() { sed -n '2,35p' "$0"; }
+need() { [ $# -ge 2 ] && [ -n "$2" ] || { echo "option $1 needs a value"; exit 2; }; }
 while [ $# -gt 0 ]; do
   case "$1" in
-    --scene) SCENE="$2"; shift 2;;
-    --camera-mode) CAM_MODE="$2"; shift 2;;
-    --camera) CAMERA="$2"; shift 2;;
-    --mount-link) MOUNT_LINK="$2"; shift 2;;
-    --lighting) LIGHTING="$2"; shift 2;;
-    --animation) ANIMATION="$2"; shift 2;;
-    --dwell) DWELL="$2"; shift 2;;
+    --scene) need "$@"; SCENE="$2"; shift 2;;
+    --camera-mode) need "$@"; CAM_MODE="$2"; shift 2;;
+    --camera) need "$@"; CAMERA="$2"; shift 2;;
+    --mount-link) need "$@"; MOUNT_LINK="$2"; shift 2;;
+    --lighting) need "$@"; LIGHTING="$2"; shift 2;;
+    --mount-offset) need "$@"; MOUNT_OFFSET="$2"; shift 2;;
+    --camera-path) need "$@"; CAMERA_PATH="$2"; shift 2;;
+    --pose) need "$@"; POSE="$2"; shift 2;;
+    --arm-angle) need "$@"; ARM_ANGLE="$2"; shift 2;;
+    --animation) need "$@"; [ "$2" = none ] && POSE=original || POSE=arms_down; shift 2;;   # old option name
+    --sim-only) SIM_ONLY=1; shift;;
+    --dwell) need "$@"; DWELL="$2"; shift 2;;
     --headless) HEADLESS="--headless"; shift;;
     --no-llm) LLM=0; shift;;
-    --model) MODEL="$2"; shift 2;;
-    --ollama-host) OLLAMA_URL="$2"; shift 2;;
+    --model) need "$@"; MODEL="$2"; shift 2;;
+    --ollama-host) need "$@"; OLLAMA_URL="$2"; shift 2;;
     --pull-model) PULL=1; shift;;
     --llm-cpu) LLM_CPU=1; shift;;
-    --yolo-device) YOLO_DEVICE="$2"; shift 2;;
+    --yolo-device) need "$@"; YOLO_DEVICE="$2"; shift 2;;
     --no-dashboard) DASH=0; shift;;
-    --dashboard-port) DASH_PORT="$2"; shift 2;;
+    --dashboard-port) need "$@"; DASH_PORT="$2"; shift 2;;
     --no-viewer) VIEWER=0; shift;;
-    --record-every) REC_EVERY="$2"; shift 2;;
-    --max-frames) MAX_FRAMES="$2"; shift 2;;
-    --minutes) MINUTES="$2"; shift 2;;
+    --record-every) need "$@"; REC_EVERY="$2"; shift 2;;
+    --max-frames) need "$@"; MAX_FRAMES="$2"; shift 2;;
+    --minutes) need "$@"; MINUTES="$2"; shift 2;;
     --check) CHECK_ONLY=1; shift;;
     -h|--help) usage; exit 0;;
     *) echo "unknown option: $1"; usage; exit 2;;
@@ -65,7 +76,8 @@ while [ $# -gt 0 ]; do
 done
 case "$CAM_MODE" in ""|static|manual|sweep|spin) ;; *) echo "--camera-mode must be static|manual|sweep|spin"; exit 2;; esac
 case "$CAMERA" in virtual|robot|mounted) ;; *) echo "--camera must be virtual|robot|mounted"; exit 2;; esac
-case "$ANIMATION" in auto|none) ;; *) echo "--animation must be auto|none"; exit 2;; esac
+case "$POSE" in arms_down|original) ;; *) echo "--pose must be arms_down|original"; exit 2;; esac
+[ "$SIM_ONLY" = 1 ] && { LLM=0; DASH=0; VIEWER=0; }
 case "$REC_EVERY$MAX_FRAMES$MINUTES" in *[!0-9]*) echo "--record-every / --max-frames / --minutes need whole numbers"; exit 2;; esac
 
 say()  { echo -e "\033[1;36m[full]\033[0m $*"; }
@@ -86,6 +98,33 @@ STAMP=$(date +%Y%m%d_%H%M%S)
 OUT="outputs/full_demo_$STAMP"
 [ "$CHECK_ONLY" = 1 ] && OUT="outputs/check_$STAMP"
 mkdir -p "$OUT/sim" "$OUT/raw_frames" "$OUT/annotated_frames" || fail "cannot write to $G2SC/outputs (permissions?)"
+# ------------------------------------------------------------------ process bookkeeping
+declare -A PID CMD TRIES LOGF
+ORDER=()
+start() {  # start NAME LOG CMD...   (records PID; only these processes are ever stopped)
+  local name=$1 log=$2; shift 2
+  "$@" >> "$log" 2>&1 &
+  PID[$name]=$!; LOGF[$name]=$log; CMD[$name]=$(printf '%q ' "$@"); TRIES[$name]=${TRIES[$name]:-0}
+  [[ " ${ORDER[*]} " == *" $name "* ]] || ORDER+=("$name")
+}
+alive() { [ -n "${PID[$1]:-}" ] && kill -0 "${PID[$1]}" 2>/dev/null; }
+cleanup() {
+  trap - INT TERM EXIT
+  say "stopping the processes started by this script ..."
+  for n in "${ORDER[@]}"; do alive "$n" && kill -INT "${PID[$n]}" 2>/dev/null; done
+  for i in $(seq 1 15); do   # Isaac Sim needs a few seconds to close
+    any=0; for n in "${ORDER[@]}"; do alive "$n" && any=1; done; [ $any = 0 ] && break; sleep 1
+  done
+  for n in "${ORDER[@]}"; do alive "$n" && { kill -TERM "${PID[$n]}" 2>/dev/null; sleep 1; kill -KILL "${PID[$n]}" 2>/dev/null; }; done
+  for f in scene_config.json ground_truth.json scene_inventory.json; do [ -f "$OUT/sim/$f" ] && cp "$OUT/sim/$f" "$OUT/$f"; done
+  if [ -n "${PY:-}" ] && [ -s "$OUT/perception.jsonl" ] && [ -s "$OUT/sim/camera_state.jsonl" ]; then
+    $PY scripts/evaluate_sim.py "$OUT" > "$OUT/evaluation.log" 2>&1 && say "evaluation: $(tr -d '\n' < "$OUT/evaluation_summary.json" | head -c 300) ..." \
+      || warn "evaluation failed (see $OUT/evaluation.log)"
+  fi
+  say "results: $G2SC/$OUT    (export: bash sim/export_run.sh $OUT)"
+}
+trap cleanup INT TERM EXIT
+printf '%q ' "$0" "${ALL_ARGS[@]}" > "$OUT/command.txt"; echo >> "$OUT/command.txt"
 say "S0 environment checks (output folder: $G2SC/$OUT)"
 command -v omni_python >/dev/null || fail "omni_python not found: this does not look like the Genie Sim container"
 [ -f sim/spawn_people_publish.py ] && [ -f ros2_node.py ] && [ -f llm_bridge.py ] || fail "project files missing in $G2SC (git pull / checkout the feature branch?)"
@@ -168,32 +207,6 @@ else
 fi
 if [ "$CHECK_ONLY" = 1 ]; then ok "checks finished (no demo started). Details: $G2SC/$OUT"; exit 0; fi
 
-# ------------------------------------------------------------------ process bookkeeping
-declare -A PID CMD TRIES LOGF
-ORDER=()
-start() {  # start NAME LOG CMD...   (records PID; only these processes are ever stopped)
-  local name=$1 log=$2; shift 2
-  "$@" >> "$log" 2>&1 &
-  PID[$name]=$!; LOGF[$name]=$log; CMD[$name]="$*"; TRIES[$name]=${TRIES[$name]:-0}
-  [[ " ${ORDER[*]} " == *" $name "* ]] || ORDER+=("$name")
-}
-alive() { [ -n "${PID[$1]:-}" ] && kill -0 "${PID[$1]}" 2>/dev/null; }
-cleanup() {
-  trap - INT TERM EXIT
-  say "stopping the processes started by this script ..."
-  for n in "${ORDER[@]}"; do alive "$n" && kill -INT "${PID[$n]}" 2>/dev/null; done
-  for i in 1 2 3 4 5 6 7 8; do
-    any=0; for n in "${ORDER[@]}"; do alive "$n" && any=1; done; [ $any = 0 ] && break; sleep 1
-  done
-  for n in "${ORDER[@]}"; do alive "$n" && { kill -TERM "${PID[$n]}" 2>/dev/null; sleep 1; kill -KILL "${PID[$n]}" 2>/dev/null; }; done
-  for f in scene_config.json ground_truth.json; do [ -f "$OUT/sim/$f" ] && cp "$OUT/sim/$f" "$OUT/$f"; done
-  if [ -s "$OUT/perception.jsonl" ] && [ -s "$OUT/sim/camera_state.jsonl" ]; then
-    $PY scripts/evaluate_sim.py "$OUT" > "$OUT/evaluation.log" 2>&1 && say "evaluation: $(tr -d '\n' < "$OUT/evaluation_summary.json" | head -c 300) ..." \
-      || warn "evaluation failed (see $OUT/evaluation.log)"
-  fi
-  say "results: $G2SC/$OUT    (export: bash sim/export_run.sh $OUT)"
-}
-trap cleanup INT TERM EXIT
 
 # only our own leftovers from an earlier run (same project folder) are stopped
 for pat in spawn_people_publish.py ros2_node.py llm_bridge.py dashboard.py camera_bridge.py; do
@@ -205,8 +218,12 @@ sleep 1
 ros2 daemon stop >/dev/null 2>&1; ros2 daemon start >/dev/null 2>&1   # fresh topic list
 
 # ------------------------------------------------------------------ S1-S3: Isaac Sim
-SIM_ARGS=(--scene "$SCENE" --camera "$CAMERA" --mount-link "$MOUNT_LINK" --animation "$ANIMATION"
-          --kit-dir /workspace/.kit --out "$OUT/sim" $HEADLESS)
+SIM_ARGS=(--scene "$SCENE" --camera "$CAMERA" --mount-link "$MOUNT_LINK" --pose "$POSE"
+          --kit-dir /workspace/.kit --out "$OUT/sim")
+[ -n "$HEADLESS" ] && SIM_ARGS+=(--headless)
+[ -n "$MOUNT_OFFSET" ] && SIM_ARGS+=(--mount-offset "$MOUNT_OFFSET")
+[ -n "$CAMERA_PATH" ] && SIM_ARGS+=(--camera-path "$CAMERA_PATH")
+[ -n "$ARM_ANGLE" ] && SIM_ARGS+=(--arm-angle "$ARM_ANGLE")
 [ -n "$CAM_MODE" ] && SIM_ARGS+=(--cam-motion "$CAM_MODE")
 [ -n "$LIGHTING" ] && SIM_ARGS+=(--lighting "$LIGHTING")
 [ -n "$DWELL" ] && SIM_ARGS+=(--dwell "$DWELL")
@@ -221,7 +238,7 @@ done
 grep -q "\[g2sc-sim\] running" "$OUT/sim.log" || { show_log "$OUT/sim.log" 60; fail "Isaac Sim did not finish starting in 20 min"; }
 grep "\[g2sc-sim\]" "$OUT/sim.log" | sed 's/^/       /'
 grep -q "could not load any of" "$OUT/sim.log" && warn "some characters did not load (internet / asset paths); see above"
-grep -q "DEGRADED MODE" "$OUT/sim.log" && warn "idle animation NOT active: people are in T-pose (S2 fallback, documented)"
+grep -q "DEGRADED MODE" "$OUT/sim.log" && warn "arms-down pose not applied to every character (T-pose kept for those; demo continues). Details: sim.log 'pose' lines"
 grep -q "ROS 2 publishing FAILED" "$OUT/sim.log" && fail "Isaac Sim could not publish the camera (see $OUT/sim.log); offline fallback: tutorial S4"
 ok "S1-S3 Isaac Sim scene running"
 
@@ -232,7 +249,30 @@ for i in $(seq 1 12); do
   [ -n "$RATE" ] && { ok "S4 camera topic: $RATE"; CAM_OK=1; break; }
   alive sim || { show_log "$OUT/sim.log" 60; fail "Isaac Sim stopped"; }
 done
-[ "$CAM_OK" = 1 ] || fail "no images on $TOPIC after ~70 s (check: ros2 topic list; QoS/RMW: tutorial troubleshooting)"
+if [ "$CAM_OK" = 0 ]; then   # ros2 topic hz may fail on QoS only: try one best-effort message
+  timeout 15 ros2 topic echo --once --qos-reliability best_effort --no-arr "$TOPIC" 2>/dev/null | grep -q "height" \
+    && { ok "S4 camera topic delivers images (best effort)"; CAM_OK=1; }
+fi
+[ "$CAM_OK" = 1 ] || warn "no images seen on $TOPIC after ~85 s (ros2 topic list; QoS/RMW: tutorial troubleshooting). Continuing; perception below shows whether frames arrive"
+CAM_STATE=$(python3 camera_teleop.py state 2>&1 | tr -d '\n' | head -c 400)
+[[ "$CAM_STATE" == *'"mode"'* ]] && ok "camera control (UDP 47110) answers: $(echo "$CAM_STATE" | grep -o '"camera_kind": *"[a-z]*"') $(echo "$CAM_STATE" | grep -o '"yaw_deg": *[0-9.]*')" \
+  || warn "camera control does not answer on UDP 127.0.0.1:47110 ($CAM_STATE)"
+
+if [ "$SIM_ONLY" = 1 ]; then
+  start camera_bridge "$OUT/camera_bridge.log" $PY sim/camera_bridge.py
+  cat <<EOF2
+
+=========================================================================================
+ SIM ONLY   scene=$SCENE camera=$CAMERA pose=$POSE  (no YOLO / Llama / dashboard)
+ Camera     python3 camera_teleop.py   |   ros2 topic pub --once /g2sc/camera/cmd std_msgs/msg/String "{data: 'left 30'}"
+ View       ros2 run rqt_image_view rqt_image_view $TOPIC
+ Results    $G2SC/$OUT        Stop: Ctrl+C
+=========================================================================================
+EOF2
+  while alive sim; do sleep 2; done
+  say "Isaac Sim was closed or stopped"; show_log "$OUT/sim.log" 20
+  exit 0
+fi
 
 # ------------------------------------------------------------------ S5: YOLO
 NODE_ARGS=(-p image_topic:="$TOPIC" -p mode:=continuous -p every_k:=2 -p source:=isaac_sim
@@ -245,6 +285,9 @@ start yolo "$OUT/yolo.log" $PY ros2_node.py --ros-args "${NODE_ARGS[@]}"
 for i in $(seq 1 120); do grep -q "ready:" "$OUT/yolo.log" 2>/dev/null && break; alive yolo || break; sleep 1; done
 grep -q "ready:" "$OUT/yolo.log" || { show_log "$OUT/yolo.log" 60; fail "YOLO node did not start"; }
 grep -m1 "YOLO device" "$OUT/yolo.log" | sed 's/.*\] /       /'
+for i in $(seq 1 30); do grep -q "first frame" "$OUT/yolo.log" 2>/dev/null && break; sleep 1; done
+grep -m1 "first frame" "$OUT/yolo.log" | sed 's/.*\] /       /'
+grep -q "BLACK FRAME" "$OUT/yolo.log" && warn "camera frames are black (renderer / Kit token / lighting); see the tutorial troubleshooting"
 for i in $(seq 1 30); do [ -s "$OUT/perception.jsonl" ] && break; sleep 1; done
 [ -s "$OUT/perception.jsonl" ] && ok "S5 perception results: $(tail -1 "$OUT/perception.jsonl" | $PY -c "import json,sys; d=json.loads(sys.stdin.read()); print(d['num_visible'], 'people:', [p['shirt_color'] for p in d['visible_people']], 'fps', d['fps'])")" \
   || { show_log "$OUT/yolo.log" 40; warn "no perception results after 30 s (node keeps running)"; }
@@ -271,7 +314,7 @@ fi
 cat <<EOF
 
 =========================================================================================
- RUNNING   scene=$SCENE camera=$CAMERA mode=${CAM_MODE:-scene default}  LLM=$([ "$LLM" = 1 ] && echo "on (ready=$LLM_OK)" || echo off)
+ RUNNING   scene=$SCENE camera=$CAMERA pose=$POSE mode=${CAM_MODE:-scene default}  LLM=$([ "$LLM" = 1 ] && echo "on (ready=$LLM_OK)" || echo off)
  Dashboard        http://127.0.0.1:$DASH_PORT$([ "$DASH" = 1 ] || echo "  (disabled)")
  Camera control   python3 camera_teleop.py          (keys A/D/W/S, R reset, Space pause, M/G/O/T modes)
                   ros2 topic pub --once /g2sc/camera/cmd std_msgs/msg/String "{data: 'left 30'}"
@@ -294,7 +337,7 @@ while alive sim; do
         warn "$n stopped; restarting ($((TRIES[$n]))/3). Its last output:"; show_log "${LOGF[$n]}" 25
         echo "=== restart $((TRIES[$n])) $(date) ===" >> "${LOGF[$n]}"
         # shellcheck disable=SC2086
-        "${BASH}" -c "exec ${CMD[$n]}" >> "${LOGF[$n]}" 2>&1 &
+        "${BASH}" -c "exec ${CMD[$n]}" >> "${LOGF[$n]}" 2>&1 &   # CMD is printf %q quoted
         PID[$n]=$!
       elif [ "${TRIES[$n]}" -eq 3 ]; then
         TRIES[$n]=4; warn "$n failed 3 times; giving up on it (others keep running). Log: ${LOGF[$n]}"

@@ -107,3 +107,7 @@ def test_demo_full_arguments():
     assert run("--camera-mode", "orbit").returncode == 2
     assert run("--bogus").returncode == 2
     assert run("--record-every", "x").returncode == 2
+    assert run("--pose", "dance").returncode == 2
+    assert run("--scene").returncode == 2            # missing value: error, not an endless loop
+    for opt in ("--pose", "--sim-only", "--camera-path", "--mount-offset", "--arm-angle"):
+        assert opt in h.stdout
