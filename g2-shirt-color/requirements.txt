@@ -4,7 +4,8 @@
 # Same ultralytics / opencv / numpy versions as the G2 grasp demo.
 ultralytics==8.4.145
 opencv-python==5.0.0.93
-numpy==2.5.3
+numpy==2.5.3; python_version >= "3.11"
+numpy==2.2.6; python_version < "3.11"   # numpy 2.5 needs Python 3.11+; the G2 lab container (Ubuntu 22.04) has 3.10
 pyyaml==6.0.4
 lap==0.5.14          # needed by Ultralytics tracking (ByteTrack); pinned so it is never auto-installed
 pytest==9.2.0

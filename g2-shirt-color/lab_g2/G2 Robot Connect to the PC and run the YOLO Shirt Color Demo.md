@@ -135,7 +135,7 @@ The last column says how the script `g2_demo.sh` checks each step (source: [`g2-
 | P9.2 | ⚙️ SCRIPT | 🖥️ | Every | Leave / stop the container (optional) | `docker stop g2dev` |
 | P9.3 | 👤 MANUAL | robot + PC | Every | Unplug cable, switch robot off as usual | — |
 | P10.1 | ⚙️ SCRIPT | 🖥️ | Every | Collect results + logs for the team | Archive of `outputs/app/` + the script's log |
-| P10.2 | 👤 MANUAL | — | Every | Write down the real shirt colors | The script asks for the real color after each answer and writes it to `colors_<time>.csv` |
+| P10.2 | 👤 MANUAL | — | Every | Write down the real shirt colors | The script asks for the real color after each answer, also for answers asked on the web page, and writes it to `colors_<time>.csv` (column `asked_from` = `script` or `web`) |
 
 **How the script works (for the project team):**
 

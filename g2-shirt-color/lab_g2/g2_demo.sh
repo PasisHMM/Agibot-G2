@@ -287,6 +287,22 @@ trigger)
 counts)  # "<results.jsonl lines> <trigger jpgs>"
   cd "$APP_DIR/outputs/app" 2>/dev/null || { echo "0 0"; exit 0; }
   echo "$(cat results.jsonl 2>/dev/null | wc -l) $(ls -1 ./*_trigger.jpg 2>/dev/null | wc -l)" ;;
+newresults)  # results.jsonl entries after line FROM: "<time>\t<name>\t<sentence>" (one per line)
+  python3 - "$APP_DIR/outputs/app/results.jsonl" "$FROM" <<'PY'
+import json, sys
+try:
+    lines = open(sys.argv[1]).read().splitlines()[int(sys.argv[2]):]
+except OSError:
+    lines = []
+for line in lines:
+    try:
+        d = json.loads(line)
+    except ValueError:
+        continue
+    clean = lambda v: str(v or "").replace("\t", " ").replace("\n", " ")
+    print("\t".join([clean(d.get("time")), clean(d.get("name")) or "?", clean(d.get("sentence"))]))
+PY
+  ;;
 loglines)
   wc -l < "$APP_DIR/outputs/app/app_$STAMP.log" 2>/dev/null || echo 0 ;;
 logfrom)  # print the app log from line FROM
@@ -554,9 +570,34 @@ if ! ask_yn "In the browser: do you see the live camera picture from the robot's
   ask_yn "Do you see it now?" y || die "no live picture in the browser" "Send the log file to the project team."
 fi
 
-echo "time,name,robot_sentence,color_correct,real_shirt_color" > "$COLORS"
+echo "time,name,robot_sentence,color_correct,real_shirt_color,asked_from" > "$COLORS"
 people=0; answered=0
+read -r SEEN _ < <(cin counts)   # results.jsonl lines already there before this run
+
+ask_color() {  # name sentence time source -> P8.6 + P10.2, one line in colors_<stamp>.csv
+  local correct real
+  CUR=P8.6
+  if ask_yn "P8.6 Is the named shirt color correct?" y; then correct=yes; else correct=no; fi
+  read -r -p "${Y}👤 P10.2 Real shirt color of $1 (one word, Enter = skip): ${N}" real </dev/tty
+  printf '%s,"%s","%s",%s,"%s",%s\n' "$3" "${1//\"/}" "${2//\"/}" "$correct" "${real//\"/}" "$4" >> "$COLORS"
+}
+
+record_web() {  # answers to questions typed on the web page (or in the app) since the last check
+  local now t n sen
+  read -r now _ < <(cin counts)
+  [ "${now:-0}" -gt "$SEEN" ] || return 0
+  echo; info "$((now - SEEN)) answer(s) came from the web page. Please check them too:"
+  while IFS=$'\t' read -r t n sen; do
+    echo; echo "   ${B}$n (${t#* }): ROBOT: $sen${N}"
+    answered=$((answered+1))
+    ask_color "$n" "$sen" "${t#* }" web </dev/tty
+  done < <(cin newresults "FROM=$SEEN")
+  SEEN=$now
+}
+
+info "You can also ask on the web page (e.g. 'hi, I am Tom'). The script asks for the real color of those answers too."
 while true; do
+  record_web
   CUR=P8.4
   echo
   read -r -p "${Y}👤 P8.4 Name of the next person (Enter = Anna, q = finish): ${N}" name </dev/tty || name=q
@@ -583,19 +624,18 @@ while true; do
   answered=$((answered+1))
   echo; echo "   ${B}ROBOT: $sentence${N}"
 
-  CUR=P8.6
-  if ask_yn "P8.6 Is the named shirt color correct?" y; then correct=yes; else correct=no; fi
-  read -r -p "${Y}👤 P10.2 Real shirt color of $name (one word, Enter = skip): ${N}" real </dev/tty
-  printf '%s,"%s","%s",%s,"%s"\n' "$(date +%H:%M:%S)" "${name//\"/}" "${sentence//\"/}" "$correct" "${real//\"/}" >> "$COLORS"
+  ask_color "$name" "$sentence" "$(date +%H:%M:%S)" script
 
   CUR=P8.7
   read -r after_res after_jpg < <(cin counts)
+  SEEN=$after_res   # this answer is recorded; only answers asked elsewhere are left for record_web
   if [ "$after_res" -gt "$before_res" ] && [ "$after_jpg" -gt "$before_jpg" ]; then
     ok "saved: new line in results.jsonl and a new *_trigger.jpg"
   else
     warn "result files did not grow (results.jsonl $before_res→$after_res, pictures $before_jpg→$after_jpg)"
   fi
 done
+record_web
 CUR=P8
 if [ "$answered" -gt 0 ]; then ST[P8]=OK; else ST[P8]="no answer received ($people tries)"; fi
 
