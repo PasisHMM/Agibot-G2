@@ -6,6 +6,9 @@ It runs the automatic steps by itself and stops only when a person has to do som
 (safety check, cable, standing in front of the robot, checking the color).
 **It never moves the robot.** It only reads the head camera.
 
+Step-by-step guide for the lab (version 2, Dec 16, 2026, with the P6.1 camera-test fix):
+[G2 Robot Connect to the PC and run the YOLO Shirt Color Demo.md](G2%20Robot%20Connect%20to%20the%20PC%20and%20run%20the%20YOLO%20Shirt%20Color%20Demo.md)
+
 ## Run it
 
 On the lab PC, open a normal terminal (Ctrl+Alt+T). The prompt is `sf@...`, not `root@...` or `isaac-sim@...`.

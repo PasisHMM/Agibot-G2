@@ -32,6 +32,7 @@ STAMP=$(date +%Y%m%d_%H%M%S)
 LOGDIR="$HOME/g2_lab_results"
 LOG="$LOGDIR/run_$STAMP.log"
 COLORS="$LOGDIR/colors_$STAMP.csv"
+CAM_OUT="$LOGDIR/camera_test_$STAMP.txt"            # full output of the camera test (P6.1)
 APPLOG="outputs/app/app_$STAMP.log"                  # relative to APP_DIR
 
 MODE=run; NO_PULL=0; KEEP=0
@@ -114,6 +115,7 @@ collect() {  # P10.1: copy outputs/app + logs into ~/g2_lab_results/G2_results_<
     warn "no outputs/app found (the demo did not run, or the container is stopped)"
   fi
   cp "$LOG" "$LOGDIR/summary_$STAMP.txt" "$dir"/ 2>/dev/null
+  cp "$CAM_OUT" "$dir"/ 2>/dev/null
   [ -f "$COLORS" ] && cp "$COLORS" "$dir"/
   tar -C "$LOGDIR" -czf "$dir.tar.gz" "$(basename "$dir")" && rm -rf "$dir"
   ok "results saved: $dir.tar.gz"
@@ -166,17 +168,30 @@ export DEBIAN_FRONTEND=noninteractive PIP_ROOT_USER_ACTION=ignore
 ROBOT_IP=10.42.1.101
 ENV_SH=/root/.cache/agibot/app/env.sh
 REPO_DIR=$(dirname "$APP_DIR")
-load_gdk() { [ -f "$ENV_SH" ] || { echo "GDK not installed ($ENV_SH missing)"; return 1; }; source "$ENV_SH"; }
+SYS_EXPAT=/usr/lib/x86_64-linux-gnu/libexpat.so.1
+# Source the GDK environment. The GDK puts its own lib/ first in LD_LIBRARY_PATH; its old libexpat breaks
+# python3 ("undefined symbol: XML_SetHashSalt16Bytes"). Then, and only then, preload the system libexpat
+# for the Python processes of THIS step (never written into env.sh). Workaround from the AgiBot partner.
+load_gdk() {
+  [ -f "$ENV_SH" ] || { echo "GDK not installed ($ENV_SH missing)"; return 1; }
+  source "$ENV_SH"
+  if ! python3 -c "import agibot_gdk" >/tmp/gdk_import.err 2>&1 \
+     && grep -q XML_SetHashSalt16Bytes /tmp/gdk_import.err && [ -f "$SYS_EXPAT" ]; then
+    export LD_PRELOAD="$SYS_EXPAT${LD_PRELOAD:+:$LD_PRELOAD}"
+    echo "NOTE: GDK libexpat conflict -> using the system libexpat for this step (LD_PRELOAD)"
+  fi
+  return 0
+}
 cd /root
 case "$1" in
 p51)  # apt tools + protobuf + ping from the container
   need=0
-  for c in curl git python3 pip ping; do command -v "$c" >/dev/null || need=1; done
+  for c in curl git python3 pip ping ip ifconfig; do command -v "$c" >/dev/null || need=1; done
   dpkg -s libgl1 libglib2.0-0 >/dev/null 2>&1 || need=1
   python3 -c "import google.protobuf as p; assert p.__version__ == '5.28.3'" 2>/dev/null || need=1
   if [ "$need" = 1 ]; then
     apt-get update || exit 1
-    apt-get install -y curl git python3 python3-pip iputils-ping libgl1 libglib2.0-0 ca-certificates || exit 1
+    apt-get install -y curl git python3 python3-pip iputils-ping iproute2 net-tools libexpat1 libgl1 libglib2.0-0 ca-certificates || exit 1
     pip install protobuf==5.28.3 || exit 1
   else
     echo "tools already installed (skipped)"
@@ -188,24 +203,34 @@ p52)  # GDK from the robot
   bash /tmp/gdk_install.sh || exit 1
   [ -f "$ENV_SH" ] ;;
 p53)
-  load_gdk && python3 -c "import agibot_gdk; print('GDK OK')" ;;
-p61)  # read ONE camera picture, moves nothing
+  load_gdk && python3 -c "import agibot_gdk; print('GDK OK')" ;;  # T01
+p61)  # read ONE camera picture, moves nothing (T02)
   load_gdk || exit 1
-  python3 - <<'EOF'
+  python3 -u - <<'EOF'
+# Order from the GDK Python API docs: gdk_init() -> Camera() -> ... -> close_camera() -> gdk_release().
+# Releasing the GDK while the camera is still open ends in "std::system_error: Invalid argument".
 import sys, time
 import agibot_gdk as gdk
-if hasattr(gdk, "gdk_init"):
-    gdk.gdk_init()
+gdk.gdk_init()
+cam = None
 try:
     cam = gdk.Camera()
-    time.sleep(3)   # the camera needs 3 seconds to start
+    time.sleep(3)   # the camera needs a few seconds to start
     img = cam.get_latest_image(gdk.CameraType.kHeadColor, 1000.0)
     if img is None:
-        print("NO IMAGE"); sys.exit(3)
-    print("CAMERA OK:", img.width, "x", img.height, img.encoding, img.color_format)
+        print("NO IMAGE", flush=True)
+        sys.exit(3)
+    print("CAMERA OK:", img.width, "x", img.height, img.size, "bytes", img.encoding, flush=True)
 finally:
-    if hasattr(gdk, "gdk_release"):
+    if cam is not None:
+        try:
+            cam.close_camera()
+        except Exception as e:
+            print("close_camera failed:", repr(e), flush=True)
+    try:
         gdk.gdk_release()
+    except Exception as e:
+        print("gdk_release failed:", repr(e), flush=True)
 EOF
   ;;
 p71)  # clone once, pull every time
@@ -227,6 +252,15 @@ p72)  # python packages
     echo "requirements.txt did not install on this Python, using the fallback list"
     pip install ultralytics==8.4.145 opencv-python pyyaml lap || exit 1; }
   check ;;
+p72gdk)  # T03-T05: GDK + OpenCV + PyTorch + YOLO load together, in both import orders
+  load_gdk || exit 1
+  for mods in "agibot_gdk, cv2" "agibot_gdk, torch" "agibot_gdk, torch, cv2, ultralytics" "torch, cv2, ultralytics, agibot_gdk"; do
+    if python3 -c "import $mods" >/tmp/imp.err 2>&1; then
+      echo "OK import $mods"
+    else
+      echo "IMPORT FAILED: import $mods"; tail -5 /tmp/imp.err; exit 4
+    fi
+  done ;;
 p73)
   cd "$APP_DIR" || exit 1
   [ -f models/yolov8n-pose.pt ] && { echo "model already there (skipped)"; exit 0; }
@@ -449,14 +483,24 @@ ST[P5]=OK
 
 # ------------------------------------------------------------------ Part 6: camera
 step P6.1 "Camera test (reads one picture, moves nothing)"
-cam_test() { CAMERA_LINE=$(cin p61 2>&1 | grep -E "CAMERA OK|NO IMAGE|Error|error" | tail -1); [[ "$CAMERA_LINE" == "CAMERA OK"* ]]; }
+cam_test() {
+  cin p61 > "$CAM_OUT" 2>&1
+  # only lines that START with the marker: bash repeats the Python source when a process crashes
+  CAMERA_LINE=$(grep -E "^(CAMERA OK|NO IMAGE)" "$CAM_OUT" | tail -1)
+  [ -z "$CAMERA_LINE" ] && CAMERA_LINE=$(grep -E "Error|error|Aborted|terminate" "$CAM_OUT" | grep -v "^ " | tail -1)
+  [[ "$CAMERA_LINE" == "CAMERA OK"* ]]
+}
 if ! cam_test; then
+  echo "   --- camera test output ---"; tail -15 "$CAM_OUT"
   warn "${CAMERA_LINE:-no answer from the camera} – waiting 30 s and trying again"
   sleep 30
   cam_test || die "camera test: ${CAMERA_LINE:-no image}" \
     "Make sure the grasp demo is not running on the robot (P0.4). If it still fails, contact the team."
 fi
 ok "$CAMERA_LINE"
+if grep -qE "terminate called|Aborted|gdk_release failed|close_camera failed" "$CAM_OUT"; then
+  warn "the picture arrived, but the GDK did not close cleanly (details: $CAM_OUT). The demo can continue."
+fi
 ST[P6]=OK
 
 # ------------------------------------------------------------------ Part 7: code + model
@@ -467,6 +511,10 @@ ok "code ready"
 step P7.2 "Python packages (first time: 5–15 minutes)"
 cin p72 || die "installing the Python packages failed" "Check the internet and the log; start the script again (it continues where it stopped)."
 ok "ultralytics, cv2, torch importable"
+cin p72gdk; rc=$?
+[ "$rc" = 0 ] || die "the robot library (GDK) and YOLO/PyTorch/OpenCV do not load together" \
+  "Do not change anything. Send the results file to the project team (the lines above show which import failed)."
+ok "GDK + OpenCV + PyTorch + YOLO load together"
 
 step P7.3 "YOLO model"
 cin p73 || die "model download failed" "Is there internet on this PC? Start the script again."
