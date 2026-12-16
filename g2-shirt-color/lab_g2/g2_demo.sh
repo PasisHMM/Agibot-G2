@@ -539,6 +539,9 @@ ok "models/yolov8n-pose.pt present"
 # ------------------------------------------------------------------ Part 8: demo
 step P8.1 "Start the shirt-color program"
 cin app_running && { info "an old copy of the program is running, stopping it first"; cin stop >/dev/null; }
+# results.jsonl lines from EARLIER runs. Counted before the program starts, so web-page answers given at any
+# time in this run (also while P8.3 waits) are asked about later.
+read -r SEEN _ < <(cin counts)
 dk exec -d -e "APP_DIR=$APP_DIR" -e "STAMP=$STAMP" -e "PORT=$PORT" "$CT" bash /tmp/g2lab.sh run_app \
   || die "could not start g2_app.py"
 APP_STARTED=1
@@ -572,7 +575,6 @@ fi
 
 echo "time,name,robot_sentence,color_correct,real_shirt_color,asked_from" > "$COLORS"
 people=0; answered=0
-read -r SEEN _ < <(cin counts)   # results.jsonl lines already there before this run
 
 ask_color() {  # name sentence time source -> P8.6 + P10.2, one line in colors_<stamp>.csv
   local correct real
