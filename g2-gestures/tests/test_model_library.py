@@ -60,7 +60,8 @@ def test_builtin_library_valid_for_both_hands_and_right_arm():
         assert g.source in ("experimental", "official_solver")
     for g in arm:
         assert validate(g, AM, "right") == []
-        assert g.hands == ["right"] and g.status == "unverified_directions"
+        assert g.hands == ["right"] and g.status in ("unverified_directions", "verified_on_robot")
+    assert lib["arm_wave"].status == "verified_on_robot"
     assert lib["finger_wave"].dynamic and not lib["open"].dynamic
 
 

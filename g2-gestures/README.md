@@ -15,3 +15,17 @@ models/                 joint data from the official AgiBot descriptions (+ tool
 gestures/hand|robot     built-in gestures (experimental); gestures/custom = your saved gestures
 tests/                  offline tests: python -m pytest  (run inside g2-gestures/)
 ```
+
+## Real robot: `robot_play.py`
+
+Plays a right-arm gesture from `gestures/robot/` on the real G2 (agibot_gdk, inside the `g2dev` container), then
+returns the arm to where it started. Each keyframe is a planned `move_arm_joint` (the robot checks self-collision
+first) and contact collision detection is switched on. Only gestures with status `verified_on_robot` run
+(`--allow-unverified` for the others). Fingers are not moved. Keep someone at the E-stop.
+
+```bash
+source ~/.cache/agibot/app/env.sh
+LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libexpat.so.1 python3 -u robot_play.py arm_wave
+```
+
+`arm_wave` (verified 2026-12-16): elbow out at shoulder height, forearm vertical, palm forward, hand swings side to side.

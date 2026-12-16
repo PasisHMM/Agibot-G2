@@ -77,9 +77,11 @@ ROBOT = [
         [kf(Z, 2.0)]),
     arm("arm_raise_hand", "Raise the right hand (shoulder lift, elbow bent). Directions unverified: check with the sliders.",
         [kf(m(Z, dict(arm_joint2=-1.2, arm_joint4=-1.2)), 2.5, 1.0)], "open"),
-    arm("arm_wave", "Wave hello: raise the arm, then swing the wrist / forearm three times. Directions unverified.",
-        [kf(m(Z, dict(arm_joint2=-1.2, arm_joint4=-1.4)), 2.5, 0.3)]
-        + [kf(dict(arm_joint7=s * 0.45), 0.5) for s in (1, -1, 1, -1, 1, -1)] + [kf(dict(arm_joint7=0.0), 0.5)], "open"),
+    dict(arm("arm_wave", "Wave hello: elbow out at shoulder height, forearm vertical, palm forward; the hand swings "
+             "side to side three times (elbow joint4 + wrist joint7). Checked on the real G2 on 2026-12-16.",
+             [kf(m(Z, dict(arm_joint1=-0.5, arm_joint2=-0.5, arm_joint3=2.0, arm_joint4=-1.96, arm_joint5=-2.02)), 2.5, 0.3)]
+             + [kf(dict(arm_joint4=round(-1.96 + s * 0.3, 2), arm_joint7=s * 0.3), 0.7) for s in (1, -1, 1, -1, 1, -1)]
+             + [kf(dict(arm_joint4=-1.96, arm_joint7=0.0), 0.5)], "open"), status="verified_on_robot"),
     arm("arm_handshake", "Extend the right arm forward for a handshake (simulated posture only). Directions unverified.",
         [kf(m(Z, dict(arm_joint2=-0.6, arm_joint4=-0.9)), 2.5, 1.5)], "relaxed"),
     arm("arm_point", "Point forward with the arm and the index finger. Directions unverified.",

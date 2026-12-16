@@ -1,6 +1,6 @@
 {
  "name": "arm_wave",
- "description": "Wave hello: raise the arm, then swing the wrist / forearm three times. Directions unverified.",
+ "description": "Wave hello: elbow out at shoulder height, forearm vertical, palm forward; the hand swings side to side three times (elbow joint4 + wrist joint7). Checked on the real G2 on 2026-12-16.",
  "model": "g2_arm",
  "hands": [
   "right"
@@ -8,16 +8,16 @@
  "convention": "right",
  "units": "rad",
  "source": "experimental",
- "status": "unverified_directions",
+ "status": "verified_on_robot",
  "hand_gesture": "open",
  "keyframes": [
   {
    "joints": {
-    "arm_joint1": 0.0,
-    "arm_joint2": -1.2,
-    "arm_joint3": 0.0,
-    "arm_joint4": -1.4,
-    "arm_joint5": 0.0,
+    "arm_joint1": -0.5,
+    "arm_joint2": -0.5,
+    "arm_joint3": 2.0,
+    "arm_joint4": -1.96,
+    "arm_joint5": -2.02,
     "arm_joint6": 0.0,
     "arm_joint7": 0.0
    },
@@ -26,48 +26,55 @@
   },
   {
    "joints": {
-    "arm_joint7": 0.45
+    "arm_joint4": -1.66,
+    "arm_joint7": 0.3
    },
-   "duration_s": 0.5,
+   "duration_s": 0.7,
    "hold_s": 0.0
   },
   {
    "joints": {
-    "arm_joint7": -0.45
+    "arm_joint4": -2.26,
+    "arm_joint7": -0.3
    },
-   "duration_s": 0.5,
+   "duration_s": 0.7,
    "hold_s": 0.0
   },
   {
    "joints": {
-    "arm_joint7": 0.45
+    "arm_joint4": -1.66,
+    "arm_joint7": 0.3
    },
-   "duration_s": 0.5,
+   "duration_s": 0.7,
    "hold_s": 0.0
   },
   {
    "joints": {
-    "arm_joint7": -0.45
+    "arm_joint4": -2.26,
+    "arm_joint7": -0.3
    },
-   "duration_s": 0.5,
+   "duration_s": 0.7,
    "hold_s": 0.0
   },
   {
    "joints": {
-    "arm_joint7": 0.45
+    "arm_joint4": -1.66,
+    "arm_joint7": 0.3
    },
-   "duration_s": 0.5,
+   "duration_s": 0.7,
    "hold_s": 0.0
   },
   {
    "joints": {
-    "arm_joint7": -0.45
+    "arm_joint4": -2.26,
+    "arm_joint7": -0.3
    },
-   "duration_s": 0.5,
+   "duration_s": 0.7,
    "hold_s": 0.0
   },
   {
    "joints": {
+    "arm_joint4": -1.96,
     "arm_joint7": 0.0
    },
    "duration_s": 0.5,
