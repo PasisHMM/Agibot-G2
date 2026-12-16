@@ -1,0 +1,14 @@
+updated LD_LIBRARY_PATH: :/root/.cache/agibot/app/lib:/root/.cache/agibot/app/lib/engines-3:/root/.cache/agibot/app/lib/ossl-modules:/root/.cache/agibot/app/lib/pulse-14.2/modules:/root/.cache/agibot/app/lib/pulseaudio:/root/.cache/agibot/app/lib/python3.10/lib-dynload:/root/.cache/agibot/app/gdk/lib
+updated PYTHONPATH: /root/.cache/agibot/app/gdk/lib:
+Init glog with processor name:python3.10, pid:759
+Initialising DDS
+browser page: http://<this-host>:5001
+ready. Type 'my name is Anna' + Enter, use the browser page, or speak to the robot.
+[web] 'hi, i am Sindiso' -> name Sindiso
+ROBOT: Hello Sindiso, nice to meet you! You have a nice dark brown shirt.
+[web] 'hi, i am Dishank' -> name Dishank
+ROBOT: Hello Dishank, nice to meet you! You have a nice black shirt.
+[web] 'hi, i am Katerina' -> name Katerina
+ROBOT: Hello Katerina, nice to meet you! You have a nice gray shirt.
+[web] 'my name is Anna' -> name Anna
+ROBOT: Hello Anna, nice to meet you! You have a nice gray shirt.

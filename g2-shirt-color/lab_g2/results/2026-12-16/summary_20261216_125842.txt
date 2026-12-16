@@ -1,0 +1,7 @@
+G2 shirt-color lab run 20261216_125842 on Precision-5860-Tower
+P3: OK
+P5: OK
+P6: FAILED
+P8: not reached
+camera test (P6.1):     print("CAMERA OK:", img.width, "x", img.height, img.encoding, img.color_format)
+last step: P6.1

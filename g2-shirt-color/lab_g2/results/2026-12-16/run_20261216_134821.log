@@ -1,0 +1,19 @@
+[1mG2 shirt-color demo – lab script (run 20261216_134821)[0m
+Log file: /home/sf/g2_lab_results/run_20261216_134821.log
+This script never moves the robot. It only reads the head camera.
+
+[1;33m👤 The PC password may be asked now (for the network setup). Nothing appears while you type: that is normal.[0m
+
+[1;36m== P0 [0m[1mSafety (person)[0m
+   Check ALL of these:
+   P0.1  The robot is switched on and fully started: face screen on, tablet shows the home screen.
+   P0.2  Nobody stands within reach of the arms. One person stays next to the EMERGENCY STOP.
+   P0.3  No other robot example programs are started (e.g. mc_example.py). They move the arms.
+   P0.4  The robot's own "grasp demo" is NOT running. (Not sure? Ask the project team.)
+[1;33m👤 Are all four points true? [y/N] [0m
+[1;36m== P1.1 [0m[1mPlug in the cable (person)[0m
+
+[1;33m👤 P1.1 MANUAL:[0m Open the robot's interface panel. Plug the cable into the port labelled [1mDebug[0m. Plug the other end into the network port at the back of this PC.
+   Press Enter when done ... 
+[1;36m== P1.2 [0m[1mWait for the cable link[0m
+   waiting for the cable link (up to 60 s) ...

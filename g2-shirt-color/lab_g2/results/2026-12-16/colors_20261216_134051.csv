@@ -1,0 +1,5 @@
+time,name,robot_sentence,color_correct,real_shirt_color,asked_from
+12:42:39,"Sindiso","Hello Sindiso, nice to meet you! You have a nice dark brown shirt.",no,"beige",web
+12:43:08,"Kiran","Hello Kiran, nice to meet you! You have a nice black shirt.",no,"gray",web
+12:43:13,"Kiran","Hello Kiran, nice to meet you! You have a nice black shirt.",no,"dark green",web
+12:43:55,"Kiran","Hello Kiran, nice to meet you! You have a nice gray shirt.",yes,"gray",web

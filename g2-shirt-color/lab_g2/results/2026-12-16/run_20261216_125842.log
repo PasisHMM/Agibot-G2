@@ -1,0 +1,67 @@
+[1mG2 shirt-color demo – lab script (run 20261216_125842)[0m
+Log file: /home/sf/g2_lab_results/run_20261216_125842.log
+This script never moves the robot. It only reads the head camera.
+
+[1;33m👤 The PC password may be asked now (for the network setup). Nothing appears while you type: that is normal.[0m
+
+[1;36m== P0 [0m[1mSafety (person)[0m
+   Check ALL of these:
+   P0.1  The robot is switched on and fully started: face screen on, tablet shows the home screen.
+   P0.2  Nobody stands within reach of the arms. One person stays next to the EMERGENCY STOP.
+   P0.3  No other robot example programs are started (e.g. mc_example.py). They move the arms.
+   P0.4  The robot's own "grasp demo" is NOT running. (Not sure? Ask the project team.)
+[1;33m👤 Are all four points true? [y/N] [0m
+[1;36m== P1.1 [0m[1mPlug in the cable (person)[0m
+
+[1;33m👤 P1.1 MANUAL:[0m Open the robot's interface panel. Plug the cable into the port labelled [1mDebug[0m. Plug the other end into the network port at the back of this PC.
+   Press Enter when done ... 
+[1;36m== P1.2 [0m[1mWait for the cable link[0m
+[1;32m   OK[0m link is up
+
+[1;36m== P2.1 [0m[1mFind the network card[0m
+[1;32m   OK[0m network card: enp0s31f6
+
+[1;36m== P2.2 [0m[1mFixed address 10.42.1.50 on enp0s31f6 (connection 'g2-debug')[0m
+   connection 'g2-debug' already exists (skipped create)
+[1;32m   OK[0m enp0s31f6 has 10.42.1.50
+
+[1;36m== P3.1 [0m[1mPing the robot (10.42.1.101)[0m
+[1;32m   OK[0m robot answers
+   (P3.2) robot SSH port is open
+
+[1;36m== P4.1 [0m[1mWork container 'g2dev'[0m
+   container exists (skipped create)
+
+[1;36m== P4.2 [0m[1mStart the container[0m
+[1;32m   OK[0m container running
+
+[1;36m== P5.1 [0m[1mBasic tools in the container (first time: a few minutes)[0m
+tools already installed (skipped)
+PING 10.42.1.101 (10.42.1.101) 56(84) bytes of data.
+64 bytes from 10.42.1.101: icmp_seq=1 ttl=64 time=0.193 ms
+64 bytes from 10.42.1.101: icmp_seq=2 ttl=64 time=0.172 ms
+64 bytes from 10.42.1.101: icmp_seq=3 ttl=64 time=0.180 ms
+
+--- 10.42.1.101 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time 2059ms
+rtt min/avg/max/mdev = 0.172/0.181/0.193/0.008 ms
+[1;32m   OK[0m tools ready, robot reachable from the container
+
+[1;36m== P5.2 [0m[1mRobot developer kit (GDK) from the robot[0m
+GDK already installed (skipped)
+[1;32m   OK[0m GDK installed
+
+[1;36m== P5.3 [0m[1mLoad and test the GDK[0m
+[1;32m   OK[0m GDK OK
+
+[1;36m== P6.1 [0m[1mCamera test (reads one picture, moves nothing)[0m
+[1;33m   WARNING:[0m     print("CAMERA OK:", img.width, "x", img.height, img.encoding, img.color_format) – waiting 30 s and trying again
+
+[1;31mSTOPPED at step P6.1:[0m camera test:     print("CAMERA OK:", img.width, "x", img.height, img.encoding, img.color_format)
+[1;33mWhat to do:[0m Make sure the grasp demo is not running on the robot (P0.4). If it still fails, contact the team.
+Full log: /home/sf/g2_lab_results/run_20261216_125842.log
+
+[1;36m== P10.1 [0m[1mSave the results for the team[0m
+[1;33m   WARNING:[0m no outputs/app found (the demo did not run, or the container is stopped)
+[1;32m   OK[0m results saved: /home/sf/g2_lab_results/G2_results_20261216_125842.tar.gz
+   Send this file to the project team.

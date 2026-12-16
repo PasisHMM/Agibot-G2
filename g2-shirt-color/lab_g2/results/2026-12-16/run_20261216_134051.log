@@ -1,0 +1,118 @@
+[1mG2 shirt-color demo – lab script (run 20261216_134051)[0m
+Log file: /home/sf/g2_lab_results/run_20261216_134051.log
+This script never moves the robot. It only reads the head camera.
+
+[1;33m👤 The PC password may be asked now (for the network setup). Nothing appears while you type: that is normal.[0m
+
+[1;36m== P0 [0m[1mSafety (person)[0m
+   Check ALL of these:
+   P0.1  The robot is switched on and fully started: face screen on, tablet shows the home screen.
+   P0.2  Nobody stands within reach of the arms. One person stays next to the EMERGENCY STOP.
+   P0.3  No other robot example programs are started (e.g. mc_example.py). They move the arms.
+   P0.4  The robot's own "grasp demo" is NOT running. (Not sure? Ask the project team.)
+[1;33m👤 Are all four points true? [y/N] [0m
+[1;36m== P1.1 [0m[1mPlug in the cable (person)[0m
+
+[1;33m👤 P1.1 MANUAL:[0m Open the robot's interface panel. Plug the cable into the port labelled [1mDebug[0m. Plug the other end into the network port at the back of this PC.
+   Press Enter when done ... 
+[1;36m== P1.2 [0m[1mWait for the cable link[0m
+[1;32m   OK[0m link is up
+
+[1;36m== P2.1 [0m[1mFind the network card[0m
+[1;32m   OK[0m network card: enp0s31f6
+
+[1;36m== P2.2 [0m[1mFixed address 10.42.1.50 on enp0s31f6 (connection 'g2-debug')[0m
+   connection 'g2-debug' already exists (skipped create)
+[1;32m   OK[0m enp0s31f6 has 10.42.1.50
+
+[1;36m== P3.1 [0m[1mPing the robot (10.42.1.101)[0m
+[1;32m   OK[0m robot answers
+   (P3.2) robot SSH port is open
+
+[1;36m== P4.1 [0m[1mWork container 'g2dev'[0m
+   container exists (skipped create)
+
+[1;36m== P4.2 [0m[1mStart the container[0m
+[1;32m   OK[0m container running
+
+[1;36m== P5.1 [0m[1mBasic tools in the container (first time: a few minutes)[0m
+tools already installed (skipped)
+PING 10.42.1.101 (10.42.1.101) 56(84) bytes of data.
+64 bytes from 10.42.1.101: icmp_seq=1 ttl=64 time=0.213 ms
+64 bytes from 10.42.1.101: icmp_seq=2 ttl=64 time=0.266 ms
+64 bytes from 10.42.1.101: icmp_seq=3 ttl=64 time=0.277 ms
+
+--- 10.42.1.101 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time 2082ms
+rtt min/avg/max/mdev = 0.213/0.252/0.277/0.027 ms
+[1;32m   OK[0m tools ready, robot reachable from the container
+
+[1;36m== P5.2 [0m[1mRobot developer kit (GDK) from the robot[0m
+GDK already installed (skipped)
+[1;32m   OK[0m GDK installed
+
+[1;36m== P5.3 [0m[1mLoad and test the GDK[0m
+[1;32m   OK[0m GDK OK
+
+[1;36m== P6.1 [0m[1mCamera test (reads one picture, moves nothing)[0m
+[1;32m   OK[0m CAMERA OK: 640 x 400 55562 bytes Encoding.JPEG
+
+[1;36m== P7.1 [0m[1mOur code from GitHub[0m
+From https://github.com/PasisHMM/Agibot-G2
+   386f7a1..a4579a8  main       -> origin/main
+Updating 386f7a1..a4579a8
+Fast-forward
+ ... to the PC and run the YOLO Shirt Color Demo.md |  2 +-
+ g2-shirt-color/lab_g2/g2_demo.sh                   | 50 +++++++++++++++++++---
+ g2-shirt-color/requirements.txt                    |  3 +-
+ 3 files changed, 48 insertions(+), 7 deletions(-)
+[1;32m   OK[0m code ready
+
+[1;36m== P7.2 [0m[1mPython packages (first time: 5–15 minutes)[0m
+python packages already installed (skipped)
+[1;32m   OK[0m ultralytics, cv2, torch importable
+updated LD_LIBRARY_PATH: :/root/.cache/agibot/app/lib:/root/.cache/agibot/app/lib/engines-3:/root/.cache/agibot/app/lib/ossl-modules:/root/.cache/agibot/app/lib/pulse-14.2/modules:/root/.cache/agibot/app/lib/pulseaudio:/root/.cache/agibot/app/lib/python3.10/lib-dynload:/root/.cache/agibot/app/gdk/lib
+updated PYTHONPATH: /root/.cache/agibot/app/gdk/lib:
+OK import agibot_gdk, cv2
+OK import agibot_gdk, torch
+OK import agibot_gdk, torch, cv2, ultralytics
+OK import torch, cv2, ultralytics, agibot_gdk
+[1;32m   OK[0m GDK + OpenCV + PyTorch + YOLO load together
+
+[1;36m== P7.3 [0m[1mYOLO model[0m
+model already there (skipped)
+[1;32m   OK[0m models/yolov8n-pose.pt present
+
+[1;36m== P8.1 [0m[1mStart the shirt-color program[0m
+[1;32m   OK[0m program ready, log: ~/g2_code/Agibot-G2/g2-shirt-color/outputs/app/app_20261216_134051.log
+
+[1;36m== P8.2 [0m[1mOpen the web page http://localhost:5001[0m
+[1;32m   OK[0m browser opened
+
+[1;36m== P8.3 [0m[1mLive picture[0m
+[1;33m👤 In the browser: do you see the live camera picture from the robot's head? [Y/n] [0m   You can also ask on the web page (e.g. 'hi, I am Tom'). The script asks for the real color of those answers too.
+
+[1;33m👤 P8.4 Name of the next person (Enter = Anna, q = finish): [0m
+   4 answer(s) came from the web page. Please check them too:
+
+   [1mSindiso (12:42:39): ROBOT: Hello Sindiso, nice to meet you! You have a nice dark brown shirt.[0m
+[1;33m👤 P8.6 Is the named shirt color correct? [Y/n] [0m[1;33m👤 P10.2 Real shirt color of Sindiso (one word, Enter = skip): [0m
+   [1mKiran (12:43:08): ROBOT: Hello Kiran, nice to meet you! You have a nice black shirt.[0m
+[1;33m👤 P8.6 Is the named shirt color correct? [Y/n] [0m[1;33m👤 P10.2 Real shirt color of Kiran (one word, Enter = skip): [0m
+   [1mKiran (12:43:13): ROBOT: Hello Kiran, nice to meet you! You have a nice black shirt.[0m
+[1;33m👤 P8.6 Is the named shirt color correct? [Y/n] [0m[1;33m👤 P8.6 Is the named shirt color correct? [Y/n] [0m[1;33m👤 P10.2 Real shirt color of Kiran (one word, Enter = skip): [0m
+   [1mKiran (12:43:55): ROBOT: Hello Kiran, nice to meet you! You have a nice gray shirt.[0m
+[1;33m👤 P8.6 Is the named shirt color correct? [Y/n] [0m[1;33m👤 P10.2 Real shirt color of Kiran (one word, Enter = skip): [0m[1;33m👤 Finish now: stop the program, save the results and stop the container? [Y/n] [0m
+[1;36m== P9.1 [0m[1mStop the program[0m
+[1;32m   OK[0m program stopped, port 5001 closed
+
+[1;36m== P10.1 [0m[1mSave the results for the team[0m
+[1;32m   OK[0m results saved: /home/sf/g2_lab_results/G2_results_20261216_134051.tar.gz
+   Send this file to the project team.
+
+[1;36m== P9.2 [0m[1mStop the container[0m
+[1;32m   OK[0m container g2dev stopped
+
+[1;33m👤 P9.3 MANUAL:[0m Unplug the cable. The robot can be switched off as usual.
+
+[1;32m[1mFinished.[0m Send [1m/home/sf/g2_lab_results/G2_results_20261216_134051.tar.gz[0m to the project team.

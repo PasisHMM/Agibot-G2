@@ -1,0 +1,7 @@
+G2 shirt-color lab run 20261216_134821 on Precision-5860-Tower
+P3: not reached
+P5: not reached
+P6: not reached
+P8: not reached
+camera test (P6.1): none
+last step: P10.1

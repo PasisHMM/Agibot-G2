@@ -1,0 +1,7 @@
+G2 shirt-color lab run 20261216_140522 on Precision-5860-Tower
+P3: OK
+P5: OK
+P6: OK
+P8: no answer received (0 tries)
+camera test (P6.1): CAMERA OK: 640 x 400 65405 bytes Encoding.JPEG
+last step: P9.3

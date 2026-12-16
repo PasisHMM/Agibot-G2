@@ -1,0 +1,5 @@
+updated LD_LIBRARY_PATH: :/root/.cache/agibot/app/lib:/root/.cache/agibot/app/lib/engines-3:/root/.cache/agibot/app/lib/ossl-modules:/root/.cache/agibot/app/lib/pulse-14.2/modules:/root/.cache/agibot/app/lib/pulseaudio:/root/.cache/agibot/app/lib/python3.10/lib-dynload:/root/.cache/agibot/app/gdk/lib
+updated PYTHONPATH: /root/.cache/agibot/app/gdk/lib:
+Init glog with processor name:python3.10, pid:111
+Initialising DDS
+CAMERA OK: 640 x 400 65572 bytes Encoding.JPEG
