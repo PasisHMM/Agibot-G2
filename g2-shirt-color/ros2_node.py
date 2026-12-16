@@ -76,6 +76,8 @@ class ShirtColorNode(Node):
         self.max_saved = int(p("max_saved_frames", 2000).value)
         self.stall_s = float(p("stall_resubscribe_s", 5.0).value)  # 0 = no camera watchdog
         self.max_resub = int(p("stall_restart_after", 2).value)   # failed re-subscribes before a process restart
+        # no FIRST frame this long although the camera topic has a publisher -> same recovery (0 = off)
+        self.first_frame_s = float(p("first_frame_timeout_s", 20.0).value)
         self.n_saved = 0
         if self.mode not in ("continuous", "on_demand"):
             raise ValueError("mode must be 'continuous' or 'on_demand'")
@@ -163,6 +165,22 @@ class ShirtColorNode(Node):
         except ValueError as e:
             self.get_logger().error(str(e), throttle_duration_sec=5.0)
 
+    def camera_stalled(self) -> bool:
+        """True when the watchdog should act: frames stopped for stall_s, or the first frame never came within
+        first_frame_timeout_s while the camera topic has a publisher (seen 2026-12-16: the topic ran at 40 Hz,
+        a fresh process received it, this node got nothing from its start)."""
+        if self.stall_s <= 0:
+            return False
+        waited = time.monotonic() - self.last_frame_t
+        if self.seq > 0:
+            return waited > self.stall_s
+        if self.first_frame_s <= 0:
+            return False
+        if self.count_publishers(self.image_topic) == 0:
+            self.last_frame_t = time.monotonic()  # the simulation is not publishing yet: nothing to recover
+            return False
+        return waited > (self.first_frame_s if self.n_resub == 0 else self.stall_s)
+
     def resubscribe(self) -> None:
         """Camera watchdog: frames were arriving and then stopped. Seen in Isaac Sim runs: the topic keeps
         publishing (a new process receives it) but this process's DDS reader gets nothing. First recreate the
@@ -170,8 +188,12 @@ class ShirtColorNode(Node):
         if self.max_resub > 0 and self.n_resub >= self.max_resub:
             self.restart_process()
         self.n_resub += 1
-        self.get_logger().warn(f"no camera frame for {self.stall_s:.0f} s on {self.image_topic} after "
-                               f"{self.seq} frames -> re-subscribing (#{self.n_resub})")
+        if self.seq > 0:
+            self.get_logger().warn(f"no camera frame for {self.stall_s:.0f} s on {self.image_topic} after "
+                                   f"{self.seq} frames -> re-subscribing (#{self.n_resub})")
+        else:
+            self.get_logger().warn(f"no first camera frame on {self.image_topic} although it has a publisher "
+                                   f"-> re-subscribing (#{self.n_resub})")
         try:
             self.destroy_subscription(self.sub_image)
         except Exception as e:
@@ -227,8 +249,7 @@ class ShirtColorNode(Node):
             with self.cv:
                 self.cv.wait_for(lambda: not self.running or (self.latest and self.latest[3] != last_seq), 0.5)
                 if not self.latest or self.latest[3] == last_seq:
-                    if (self.running and self.seq > 0 and self.stall_s > 0
-                            and time.monotonic() - self.last_frame_t > self.stall_s):
+                    if self.running and self.camera_stalled():
                         self.last_frame_t = time.monotonic()  # next retry after another stall_s
                         self.resubscribe()
                     continue
