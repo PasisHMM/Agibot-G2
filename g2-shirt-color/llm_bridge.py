@@ -65,7 +65,8 @@ def make_agent(args) -> LlmAgent:
 def answer_tag(a: dict) -> str:
     if not a["ok"]:
         return "FALLBACK" if a.get("fallback") else "ERROR"
-    return "GREETING" if (a.get("meta") or {}).get("rule") == "greeting" else "LLM"
+    rule = (a.get("meta") or {}).get("rule")
+    return {"greeting": "GREETING", "small_talk": "PRESET"}.get(rule, "LLM")
 
 
 def print_answer(a: dict) -> None:
@@ -124,7 +125,7 @@ def run_ros(args, ros_args) -> int:
 
     def on_answer(a: dict) -> None:
         msg = {k: a.get(k) for k in ("request_id", "time", "user", "text", "ok", "error", "fallback",
-                                     "latency_ms", "backend", "model")}
+                                     "latency_ms", "backend", "model", "intent", "visitor_name")}
         msg["observation_status"] = a["context"]["observation_status"]
         pub.publish(String(data=json.dumps(msg, ensure_ascii=False)))
         node.get_logger().info(f"ROBOT ({answer_tag(a)} {a['latency_ms']:.0f} ms): {a['text']}"
