@@ -26,6 +26,7 @@ import time
 from pathlib import Path
 
 import cv2
+import numpy as np
 
 from g2_shirt_color import ShirtColorYOLO, compact, load_config, parse_name
 from g2_shirt_color.annotate import draw
@@ -183,6 +184,10 @@ class App:
                     view = self.show(frame, r, [f"total {r['timings_ms']['total']:.0f} ms"])
                     stamp = time.strftime("%Y%m%d_%H%M%S")
                     cv2.imwrite(str(self.out / f"{stamp}_trigger.jpg"), view)
+                    if self.args.save_raw:  # unannotated camera frame (+ depth): for offline color calibration
+                        cv2.imwrite(str(self.out / f"{stamp}_raw.png"), frame)
+                        if depth is not None:
+                            np.save(self.out / f"{stamp}_depth.npy", np.asarray(depth, np.float32))
                     if self.web:
                         self.web.update(result=rec, sentence=r["sentence"])
                     last_result, last_trigger = r, time.time()
@@ -228,6 +233,8 @@ def main():
     ap.add_argument("--imgsz", type=int)
     ap.add_argument("--model")
     ap.add_argument("--save-dir", default="outputs/app")
+    ap.add_argument("--save-raw", action="store_true",
+                    help="on each answer also save the raw frame (<time>_raw.png) and depth in meters (<time>_depth.npy)")
     args = ap.parse_args()
 
     app = App(args)

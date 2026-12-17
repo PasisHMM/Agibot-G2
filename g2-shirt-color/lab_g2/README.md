@@ -30,7 +30,7 @@ Options go after the closing bracket, for example `bash <(curl ... ) --stop`:
 | `--no-pull` | do not update our code from GitHub |
 | `--keep` | leave the program and container running at the end |
 
-Environment overrides: `G2_IF=enp5s0` (network card), `G2_REPO_URL=...`, `G2_TEXT_PREFIX="my name is"`.
+Environment overrides: `G2_IF=enp5s0` (network card), `G2_REPO_URL=...`, `G2_TEXT_PREFIX="my name is"`, `G2_APP_CONFIG=configs/robot_face_exposure.yaml` (extra config for the program, e.g. the face-based exposure backup).
 
 ## What the person does
 

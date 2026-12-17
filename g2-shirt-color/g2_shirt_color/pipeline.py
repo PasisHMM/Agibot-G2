@@ -31,6 +31,37 @@ def _force_offline() -> None:
                 setattr(mod, flag, False)
 
 
+def face_exposure_gain(frame_bgr: np.ndarray, k: np.ndarray, kpt_conf: float, target_v: float,
+                       max_gain: float, min_kpts: int = 2) -> float | None:
+    """Exposure gain from the person's own face (YOLO nose/eye/ear keypoints), for backlit people.
+
+    The frame-wide exposure_gain() stays 1.0 when the background is bright (window, lamps) although the
+    person in front is dark: seen on the real G2 on 2026-12-16 (every frame gain 1.0, gray shirts read as
+    RGB ~48 -> "black"). The face is lit like the torso, so its median brightness (V) is a local reference.
+    Returns None when not enough face keypoints are visible (person turned away), else a gain in
+    [1, max_gain]. Never darkens. Skin brightness differs between people: max_gain caps over-correction.
+    """
+    face = k[:5]
+    vis = face[face[:, 2] >= kpt_conf]
+    if len(vis) < min_kpts:
+        return None
+    if min(k[L_SHOULDER, 2], k[R_SHOULDER, 2]) >= kpt_conf:
+        half = 0.25 * float(np.hypot(*(k[L_SHOULDER, :2] - k[R_SHOULDER, :2])))
+    else:
+        half = 0.6 * float(np.ptp(vis[:, 0])) if len(vis) > 1 else 0.0
+    half = max(half, 4.0)
+    cx, cy = vis[:, :2].mean(axis=0)
+    h, w = frame_bgr.shape[:2]
+    x0, x1 = int(max(0, cx - half)), int(min(w, cx + half))
+    y0, y1 = int(max(0, cy - half)), int(min(h, cy + half))
+    if x1 - x0 < 2 or y1 - y0 < 2:
+        return None
+    ref = float(np.median(frame_bgr[y0:y1, x0:x1].max(axis=2)))
+    if ref <= 1.0:
+        return None
+    return float(np.clip(target_v / ref, 1.0, max_gain))
+
+
 def _ms(t0: float) -> float:
     return round((time.perf_counter() - t0) * 1000.0, 2)
 
@@ -109,7 +140,9 @@ class ShirtColorYOLO:
             use_bg = bg[::4, ::4].mean() > 255 * 0.05
             gains = wb_gains(frame_bgr, cfg["filters"]["wb_max_gain"], bg if use_bg else None)
         exp_gain = 1.0
-        if cfg["filters"].get("exposure_norm") and dets:
+        f = cfg["filters"]
+        face_ref = f.get("exposure_norm") and f.get("exposure_ref", "frame") == "face"
+        if f.get("exposure_norm") and not face_ref and dets:
             exp_gain = exposure_gain(frame_bgr, cfg["filters"].get("exposure_target_v", 140),
                                      cfg["filters"].get("exposure_max_gain", 4.0))
             if exp_gain > 1.0:
@@ -171,7 +204,14 @@ class ShirtColorYOLO:
                         persons.append(person)
                         t_color += time.perf_counter() - t0
                         continue
-            pixels = filter_pixels(apply_gains(crop[mask > 0], gains), cfg["filters"])
+            p_gains = gains
+            if face_ref:
+                fg = face_exposure_gain(frame_bgr, k, cfg["detection"]["kpt_conf"],
+                                        f.get("face_target_v", 150), f.get("face_max_gain", 2.5))
+                person["exposure_gain"] = None if fg is None else round(fg, 3)
+                if fg is not None and fg > 1.0:
+                    p_gains = (np.ones(3) if gains is None else np.asarray(gains)) * fg
+            pixels = filter_pixels(apply_gains(crop[mask > 0], p_gains), cfg["filters"])
             col = classify_pixels(pixels, cfg["color"], cfg["filters"]["min_pixels"])
             t_color += time.perf_counter() - t0
             if col is None:

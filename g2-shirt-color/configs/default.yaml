@@ -29,6 +29,11 @@ filters:
   exposure_norm: true            # scale torso pixels so the frame's 75th-percentile brightness reaches the target
   exposure_target_v: 140         # (underexposed frames made every dark garment "black"); never darkens
   exposure_max_gain: 4.0
+  exposure_ref: frame            # frame = whole-image brightness (default). face = each person's own face
+                                 # (backup for backlit people when the camera exposure cannot be changed;
+                                 # off until checked on labeled robot pictures, see docs/plans/)
+  face_target_v: 150             # exposure_ref=face: gain brings the face's median brightness to this
+  face_max_gain: 2.5             # ... capped, never darkens (skin brightness differs between people)
   skin_mask: false               # drop skin-colored pixels (off: also removes beige/orange shirts)
   shadow_mask: false             # drop very dark pixels (off: also removes black shirts)
   shadow_v: 30

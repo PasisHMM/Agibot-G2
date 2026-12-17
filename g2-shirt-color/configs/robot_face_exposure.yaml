@@ -1,0 +1,10 @@
+# Backup for the real G2 when the head camera's exposure cannot be changed (lab plan 2026-12-18).
+# On 2026-12-16 people stood in front of a bright background: the frame-wide exposure gain stayed 1.0 and
+# gray / beige / dark-green clothes came out "black" / "dark brown". This profile takes the exposure reference
+# from each person's own face instead. Use:  python3 g2_app.py --config configs/robot_face_exposure.yaml ...
+# or with the lab script:                    G2_APP_CONFIG=configs/robot_face_exposure.yaml bash <(curl ...)
+# Only keep it if it is better on the LABELED robot pictures (scripts/color_diagnostics.py, plan step C3).
+filters:
+  exposure_ref: face
+  face_target_v: 150
+  face_max_gain: 2.5

@@ -13,7 +13,8 @@
 #   --no-pull    do not update our code from GitHub (P7.1)
 #   --keep       at the end leave the program and the container running
 #   -h, --help   this text
-# Environment overrides: G2_IF=enp5s0 (network card), G2_REPO_URL=..., G2_TEXT_PREFIX="my name is"
+# Environment overrides: G2_IF=enp5s0 (network card), G2_REPO_URL=..., G2_TEXT_PREFIX="my name is",
+#   G2_APP_CONFIG=configs/robot_face_exposure.yaml (extra config for the shirt-color program)
 
 set -uo pipefail
 
@@ -28,6 +29,7 @@ REPO_URL=${G2_REPO_URL:-https://github.com/PasisHMM/Agibot-G2.git}
 APP_DIR=/root/g2_code/Agibot-G2/g2-shirt-color      # inside the container
 PORT=5001
 PREFIX=${G2_TEXT_PREFIX:-my name is}
+APP_CONFIG=${G2_APP_CONFIG:-}                       # optional extra config for g2_app.py, relative to APP_DIR
 STAMP=$(date +%Y%m%d_%H%M%S)
 LOGDIR="$HOME/g2_lab_results"
 LOG="$LOGDIR/run_$STAMP.log"
@@ -269,7 +271,7 @@ run_app)  # P8.1, started with 'docker exec -d'
   cd "$APP_DIR" || exit 1
   mkdir -p outputs/app
   load_gdk >> "outputs/app/app_$STAMP.log" 2>&1 || exit 1
-  exec python3 -u g2_app.py --source g2 --tts print --asr none --port "$PORT" \
+  exec python3 -u g2_app.py --source g2 --tts print --asr none --port "$PORT" --save-raw ${APP_CONFIG:+--config "$APP_CONFIG"} \
     </dev/null >> "outputs/app/app_$STAMP.log" 2>&1 ;;
 app_running)
   pgrep -f "g2_app.py" >/dev/null ;;
@@ -542,7 +544,8 @@ cin app_running && { info "an old copy of the program is running, stopping it fi
 # results.jsonl lines from EARLIER runs. Counted before the program starts, so web-page answers given at any
 # time in this run (also while P8.3 waits) are asked about later.
 read -r SEEN _ < <(cin counts)
-dk exec -d -e "APP_DIR=$APP_DIR" -e "STAMP=$STAMP" -e "PORT=$PORT" "$CT" bash /tmp/g2lab.sh run_app \
+[ -n "$APP_CONFIG" ] && info "extra program config: $APP_CONFIG"
+dk exec -d -e "APP_DIR=$APP_DIR" -e "STAMP=$STAMP" -e "PORT=$PORT" -e "APP_CONFIG=$APP_CONFIG" "$CT" bash /tmp/g2lab.sh run_app \
   || die "could not start g2_app.py"
 APP_STARTED=1
 ready=0

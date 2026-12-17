@@ -135,3 +135,41 @@ def test_exposure_gain_never_darkens_and_is_capped():
     assert exposure_gain(bright, 140, 4.0) == 1.0
     assert exposure_gain(dark, 140, 4.0) == 4.0
     assert exposure_gain(np.zeros((40, 40, 3), np.uint8), 140, 4.0) == 1.0
+
+
+# --- exposure_ref: face (backup for backlit people, lab plan 2026-12-18) --------------------------------------
+# Real G2 run 2026-12-16: bright background -> frame-wide gain 1.0, gray shirt measured RGB ~(48, 50, 50) -> "black".
+def _face_scene(bg, face, shirt):
+    frame, dets = _scene(bg, shirt)
+    frame[30:90, 120:180] = face[::-1]          # face patch around the nose/eye keypoints (150, 55..60)
+    return frame, dets
+
+
+def _face_cfg(mode):
+    from g2_shirt_color import load_config as lc
+    return lc(overrides={"filters": {"exposure_ref": mode}})
+
+
+@pytest.mark.parametrize("mode,base", [("frame", "black"), ("face", "gray")])
+def test_backlit_gray_shirt_needs_face_reference(mode, base):
+    frame, dets = _face_scene((200, 200, 200), (60, 50, 45), (48, 50, 50))
+    p = ShirtColorYOLO(_face_cfg(mode), load_model=False).analyze_detections(frame, dets)["persons"][0]
+    assert p["base_color"] == base, (mode, p["upper_color"], p.get("exposure_gain"))
+
+
+@pytest.mark.parametrize("face", [(190, 150, 130), (110, 80, 60)])   # light and darker skin, normal light
+def test_face_reference_keeps_black_black(face):
+    frame, dets = _face_scene((170, 165, 160), face, (18, 18, 20))
+    p = ShirtColorYOLO(_face_cfg("face"), load_model=False).analyze_detections(frame, dets)["persons"][0]
+    assert p["base_color"] == "black", (p["upper_color"], p.get("exposure_gain"))
+
+
+def test_face_reference_needs_face_keypoints():
+    from g2_shirt_color.pipeline import face_exposure_gain
+    frame, dets = _face_scene((200, 200, 200), (60, 50, 45), (48, 50, 50))
+    k = np.array(dets[0]["kpts"], np.float32)
+    assert face_exposure_gain(frame, k, 0.5, 150, 2.5) == 2.5          # dark face -> capped gain
+    k[:5, 2] = 0.1                                                       # turned away: no face keypoints
+    assert face_exposure_gain(frame, k, 0.5, 150, 2.5) is None
+    frame2, _ = _face_scene((200, 200, 200), (230, 220, 210), (48, 50, 50))
+    assert face_exposure_gain(frame2, np.array(dets[0]["kpts"], np.float32), 0.5, 150, 2.5) == 1.0  # never darkens
