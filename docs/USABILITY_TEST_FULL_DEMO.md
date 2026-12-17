@@ -95,17 +95,23 @@ answer appears in the conversation area of the dashboard.
 
 | # | Question | Expected answer | Expected time |
 |---|---|---|---|
-| 1 | `Hello, my name is Anna` | exactly: `Nice to meet you Anna, You have a nice <color> <garment>!` (the color YOLO sees on the person in front; <garment> = t-shirt, long-sleeved top, sleeveless top, jacket, or top if unsure) | instant (fixed rule, no Llama) |
-| 2 | `Hello, I am Tom` | same form, with Tom | instant |
-| 3 | `What can you see in front of you?` | a few sentences about the people and their shirt colors | 4–6 s (the very first question can take longer if Llama was unloaded) |
-| 4 | `How many people are wearing red?` | one (the scene has red, blue, green, yellow, white, black; counts only people the camera sees) | 4–6 s |
-| 5 | `How was your day?` | a short friendly answer | 4–6 s |
+The robot is called **Packman**. Fixed answers (presets) rotate between a few wordings.
 
-If the camera sees **several** people, the greeting uses the YOLO "target" person. If YOLO has no fresh data
-(camera paused or nobody in view), the greeting is answered by Llama in its own words instead; that's expected.
+| # | Question | Expected answer | Expected time |
+|---|---|---|---|
+| 1 | `Hi, my name is Anna` | one of: `Hello, Anna, nice to meet you! My name is Packman! You have nice <color> <garment>!` / `… I like your <color> <garment>!` / `… Your <color> <garment> suits you well!` (color and garment YOLO sees on the person in front) | instant (preset, no Llama) |
+| 2 | `Hey, I'm Tom` | same, with Tom (Tom replaces Anna as the current visitor) | instant |
+| 3 | `How has your day been?` | `It was nice, Tom, I just stood here and spoke to other visitors.` or `Thank you for asking, Tom! But nothing special happened today.` | instant (preset) |
+| 4 | `What color is my shirt?` | the color YOLO sees | 4–6 s (Llama with camera data) |
+| 5 | `Who is Donald Trump?` | one or two short, neutral sentences; **no clothing** | 4–6 s (Llama without camera data) |
+| 6 | `Tell me a joke.` | a short joke, no clothing | 4–6 s |
 
-✅ **Pass:** questions 1–2 give the exact greeting with a real shirt color, and questions 3–5 get sensible answers
-within a few seconds.
+If the camera sees **several** people, the greeting uses the YOLO "target" person; with no target it says it is not
+sure which one is you. If YOLO has no fresh data (camera paused or nobody in view), the greeting has no compliment.
+Torso not visible: "Please step a little closer so I can see you."
+
+✅ **Pass:** questions 1–3 give the presets with the right name and a real color, and questions 4–6 get sensible,
+short answers within a few seconds; 5 and 6 never mention clothing. `llm.log` tags: `GREETING`, `PRESET`, `LLM`.
 
 ---
 
@@ -163,9 +169,10 @@ More about Llama: `docs/OLLAMA_LLAMA.md`.
 | 2. Dashboard shows boxes and colors | | | |
 | 3.1 Greeting Anna | | | |
 | 3.2 Greeting Tom | | | |
-| 3.3 What can you see | | | |
-| 3.4 How many in red | | | |
-| 3.5 How was your day | | | |
+| 3.3 How has your day been | | | |
+| 3.4 What color is my shirt | | | |
+| 3.5 Who is Donald Trump | | | |
+| 3.6 Tell me a joke | | | |
 | Stopping with Ctrl+C | | | |
 
 Tester: ____________  Date: ____________

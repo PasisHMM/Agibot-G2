@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# FULL DEMO: Isaac Sim scene -> ROS 2 camera -> YOLO shirt colors -> (local Llama) -> dashboard.
+# FULL DEMO: Isaac Sim scene -> ROS 2 camera -> YOLO shirt colors -> (local Llama "Packman") -> dashboard.
+# Dialogue (g2_shirt_color/intents.py + llm.py): introductions -> Packman greeting presets, "how was your day" ->
+# small-talk presets, own-clothes questions -> Llama with camera data, everything else -> Llama WITHOUT camera data.
 #
 #   inside the Genie Sim container:   cd <repo>/g2-shirt-color && bash sim/demo_full.sh --scene basic
 #   on the HOST (starts the container, then runs this inside):   bash sim/demo_full.sh --scene basic
@@ -23,6 +25,8 @@
 #   --ollama-host URL     default $OLLAMA_HOST or http://127.0.0.1:11434
 #   --pull-model          download the model through the Ollama API if it is missing (needs internet)
 #   --llm-cpu             run Llama on the CPU (frees GPU memory)
+#   --dialogue-check      before starting, run scripts/llm_dialogue_check.py against Llama (log: dialogue_check.log)
+#   --gesture M           off (default) | dry-run | udp: wave after Packman greetings (udp = g2-gestures sim app)
 #   --yolo-device D       auto | cpu | 0
 #   --no-dashboard        no browser dashboard;   --dashboard-port N (default 8080)
 #   --no-viewer           no rqt_image_view window
@@ -40,8 +44,8 @@ SCENE=basic; CAM_MODE=""; CAMERA=virtual; MOUNT_LINK=/genie/head_link3; MOUNT_OF
 LIGHTING=""; POSE=arms_down; ARM_ANGLE=""; DWELL=""; SIM_ONLY=0
 HEADLESS=""; LLM=1; MODEL=""; OLLAMA_URL="${OLLAMA_HOST:-http://127.0.0.1:11434}"; PULL=0; LLM_CPU=0
 YOLO_DEVICE=""; DASH=1; DASH_PORT="${G2SC_DASHBOARD_PORT:-8080}"; VIEWER=1; REC_EVERY=10; MAX_FRAMES=2000
-MINUTES=0; CHECK_ONLY=0; MAX_FPS=0
-usage() { sed -n '2,34p' "$0"; }
+MINUTES=0; CHECK_ONLY=0; MAX_FPS=0; DIALOGUE_CHECK=0; GESTURE=off
+usage() { sed -n '2,38p' "$0"; }
 need() { [ $# -ge 2 ] && [ -n "$2" ] || { echo "option $1 needs a value"; exit 2; }; }
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -64,6 +68,8 @@ while [ $# -gt 0 ]; do
     --ollama-host) need "$@"; OLLAMA_URL="$2"; shift 2;;
     --pull-model) PULL=1; shift;;
     --llm-cpu) LLM_CPU=1; shift;;
+    --dialogue-check) DIALOGUE_CHECK=1; shift;;
+    --gesture) need "$@"; GESTURE="$2"; shift 2;;
     --yolo-device) need "$@"; YOLO_DEVICE="$2"; shift 2;;
     --no-dashboard) DASH=0; shift;;
     --dashboard-port) need "$@"; DASH_PORT="$2"; shift 2;;
@@ -77,6 +83,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 case "$CAM_MODE" in ""|static|manual|sweep|spin) ;; *) echo "--camera-mode must be static|manual|sweep|spin"; exit 2;; esac
+case "$GESTURE" in off|dry-run|udp) ;; *) echo "--gesture must be off|dry-run|udp"; exit 2;; esac
 case "$CAMERA" in virtual|robot|mounted) ;; *) echo "--camera must be virtual|robot|mounted"; exit 2;; esac
 case "$POSE" in arms_down|original) ;; *) echo "--pose must be arms_down|original"; exit 2;; esac
 [ "$SIM_ONLY" = 1 ] && { LLM=0; DASH=0; VIEWER=0; }
@@ -200,6 +207,13 @@ EOF
     say "warming up $MODEL_NAME (loads the model; first time 10-120 s) ..."
     if timeout 240 $PY llm_bridge.py --check "${LLM_ARGS[@]}" > "$OUT/llm_check.log" 2>&1; then
       LLM_OK=1; ok "Llama: $(grep -m1 'ROBOT' "$OUT/llm_check.log")"
+      if [ "$DIALOGUE_CHECK" = 1 ]; then
+        say "Packman dialogue check against the real model (a few minutes) ..."
+        DC_ARGS=(--host "$OLLAMA_URL"); [ -n "$MODEL" ] && DC_ARGS+=(--model "$MODEL")
+        timeout 900 $PY scripts/llm_dialogue_check.py "${DC_ARGS[@]}" > "$OUT/dialogue_check.log" 2>&1
+        grep -E "^RESULT|=+ RESULT" "$OUT/dialogue_check.log" | tail -1
+        grep -E "^FAIL " "$OUT/dialogue_check.log" | head -10
+      fi
     else
       show_log "$OUT/llm_check.log" 20; warn "Llama check failed -> template fallback answers (perception is not affected)"
     fi
@@ -298,7 +312,7 @@ for i in $(seq 1 30); do [ -s "$OUT/perception.jsonl" ] && break; sleep 1; done
 start camera_bridge "$OUT/camera_bridge.log" $PY sim/camera_bridge.py
 if [ "$LLM" = 1 ]; then
   say "S8 starting the Llama bridge (backend $OLLAMA_URL, ok=$LLM_OK) ..."
-  start llm "$OUT/llm.log" $PY llm_bridge.py --log "$OUT/conversations.jsonl" "${LLM_ARGS[@]}"
+  start llm "$OUT/llm.log" $PY llm_bridge.py --log "$OUT/conversations.jsonl" --gesture "$GESTURE" "${LLM_ARGS[@]}"
   for i in $(seq 1 30); do grep -q "llm bridge ready" "$OUT/llm.log" 2>/dev/null && break; alive llm || break; sleep 1; done
   grep -q "llm bridge ready" "$OUT/llm.log" && ok "S8 $(grep -m1 'llm bridge ready' "$OUT/llm.log" | sed 's/.*\] //')" \
     || { show_log "$OUT/llm.log" 30; warn "LLM bridge did not start; YOLO keeps running"; }
@@ -320,7 +334,9 @@ cat <<EOF
  Dashboard        http://127.0.0.1:$DASH_PORT$([ "$DASH" = 1 ] || echo "  (disabled)")
  Camera control   python3 camera_teleop.py          (keys A/D/W/S, R reset, Space pause, M/G/O/T modes)
                   ros2 topic pub --once /g2sc/camera/cmd std_msgs/msg/String "{data: 'left 30'}"
- Ask the robot    ros2 topic pub --once /shirt_color/utterance std_msgs/msg/String "{data: 'What can you see?'}"
+ Ask Packman      dashboard question box, or: ros2 topic pub --once /shirt_color/utterance std_msgs/msg/String "{data: 'Hi, my name is Anna'}"
+                  try: 'How was your day?'  'What color is my shirt?'  'Who is Donald Trump?'  'Tell me a joke.'
+                  llm.log tags: GREETING / PRESET (fixed answers) | LLM (Llama) | FALLBACK
                   ros2 topic echo /llm/response
  Topics           $TOPIC  /shirt_color/annotated  /shirt_color/result  /llm/response  /llm/status
  Logs / results   $G2SC/$OUT

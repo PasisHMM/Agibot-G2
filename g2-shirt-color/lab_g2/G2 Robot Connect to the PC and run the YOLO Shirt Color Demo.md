@@ -1,6 +1,21 @@
 # G2 robot: connect to the lab PC and run the YOLO shirt-color demo
 
-Version 2 · Dec 16, 2026 (first version: Dec 6, 2026) · @Виктор
+Version 3 · Dec 17, 2026 (v2: Dec 16, first version: Dec 6) · @Виктор
+
+## What changed in version 3: the robot talks as "Packman" with the local Llama
+
+- The program now uses the **local Llama** on this PC (Ollama, `llama3.3:70b`) for the conversation. New step
+  **P8.0** checks that Llama is running. If it is not, greetings and "How was your day?" still work and other
+  questions get a short "Sorry, I can't answer that right now."
+- After `my name is Anna` (P8.5) the robot answers with one of three Packman greetings, for example
+  *Hello, Anna, nice to meet you! My name is Packman! I like your blue t-shirt!*
+- On the web page you can talk freely: `How was your day?`, `What color is my shirt?`, `Who is Donald Trump?`,
+  `Tell me a joke.` The script asks for the real shirt color only for greetings and clothing questions.
+- To get the old fixed sentence only: put `G2_DIALOGUE=template ` in front of the command.
+- **Testing a branch** (before it is merged): download the script from the branch and tell it the branch, e.g.
+  ```bash
+  G2_BRANCH=feature/packman-dialogue bash <(curl -fsSL https://raw.githubusercontent.com/PasisHMM/Agibot-G2/feature/packman-dialogue/g2-shirt-color/lab_g2/g2_demo.sh)
+  ```
 
 ## What changed in version 2
 
@@ -124,7 +139,8 @@ The last column says how the script `g2_demo.sh` checks each step (source: [`g2-
 | P7.1 | ⚙️ SCRIPT | 📦 | Once / Every | Clone repo (once), `git pull` (every) | Folder exists, `git pull` exit code 0 |
 | P7.2 | ⚙️ SCRIPT | 📦 | Once + Every | pip install torch CPU + requirements (fallback on failure); then GDK + OpenCV + PyTorch + YOLO load test (T03–T05) | `import ultralytics, cv2, torch` works, and with the GDK loaded `import agibot_gdk, torch, cv2, ultralytics` works in both orders |
 | P7.3 | ⚙️ SCRIPT | 📦 | Once | Download YOLO model | File `models/yolov8n-pose.pt` exists |
-| P8.1 | ⚙️ SCRIPT | 📦 | Every | Start `g2_app.py` (long-running) | Log line `ready.`; `curl -s localhost:5001/result` answers |
+| P8.0 | ⚙️ SCRIPT | 🖥️ | Every | Is the local Llama (Ollama, model `llama3.3:70b`) running? | `curl localhost:11434/api/tags` lists the model; otherwise a warning, the demo continues |
+| P8.1 | ⚙️ SCRIPT | 📦 | Every | Start `g2_app.py --dialogue llama` (long-running) | Log line `ready.`; `curl -s localhost:5001/result` answers |
 | P8.2 | ⚙️ SCRIPT | 🖥️ | Every | Open the browser page | `xdg-open http://localhost:5001` (needs the desktop session) |
 | P8.3 | 👤 MANUAL | 🖥️ | Every | Look: is the live robot picture visible? | — |
 | P8.4 | 👤 MANUAL | lab | Every | A person stands 1–3 m in front of the robot | — (script waits for the person to confirm) |

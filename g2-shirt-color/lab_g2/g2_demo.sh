@@ -14,7 +14,9 @@
 #   --keep       at the end leave the program and the container running
 #   -h, --help   this text
 # Environment overrides: G2_IF=enp5s0 (network card), G2_REPO_URL=..., G2_TEXT_PREFIX="my name is",
-#   G2_APP_CONFIG=configs/robot_face_exposure.yaml (extra config for the shirt-color program)
+#   G2_APP_CONFIG=configs/robot_face_exposure.yaml (extra config for the shirt-color program),
+#   G2_DIALOGUE=llama (default: Packman dialogue with the local Llama on this PC) | template (fixed sentence only),
+#   G2_LLM_MODEL=llama3.3:70b (Ollama model), G2_BRANCH=main (git branch of our code inside the container)
 
 set -uo pipefail
 
@@ -30,6 +32,10 @@ APP_DIR=/root/g2_code/Agibot-G2/g2-shirt-color      # inside the container
 PORT=5001
 PREFIX=${G2_TEXT_PREFIX:-my name is}
 APP_CONFIG=${G2_APP_CONFIG:-}                       # optional extra config for g2_app.py, relative to APP_DIR
+DIALOGUE=${G2_DIALOGUE:-llama}                      # llama | template
+LLM_MODEL=${G2_LLM_MODEL:-}                         # empty = configs/llm.yaml (lab PC: llama3.3:70b)
+BRANCH=${G2_BRANCH:-main}                           # our code's branch inside the container (P7.1)
+OLLAMA_URL=http://127.0.0.1:11434                   # Ollama service on this PC (the container shares the network)
 STAMP=$(date +%Y%m%d_%H%M%S)
 LOGDIR="$HOME/g2_lab_results"
 LOG="$LOGDIR/run_$STAMP.log"
@@ -87,7 +93,8 @@ DOCKER=(docker)
 dk()  { "${DOCKER[@]}" "$@"; }
 cin() {  # run one step of the in-container script: cin <step> [VAR=value ...]
   local s=$1; shift
-  local envs=(-e "APP_DIR=$APP_DIR" -e "REPO_URL=$REPO_URL" -e "NO_PULL=$NO_PULL" -e "STAMP=$STAMP" -e "PORT=$PORT")
+  local envs=(-e "APP_DIR=$APP_DIR" -e "REPO_URL=$REPO_URL" -e "NO_PULL=$NO_PULL" -e "STAMP=$STAMP" -e "PORT=$PORT"
+              -e "BRANCH=$BRANCH")
   for kv in "$@"; do envs+=(-e "$kv"); done
   dk exec "${envs[@]}" "$CT" bash /tmp/g2lab.sh "$s" </dev/null
 }
@@ -240,9 +247,16 @@ p71)  # clone once, pull every time
   mkdir -p "$(dirname "$REPO_DIR")"
   if [ ! -d "$REPO_DIR/.git" ]; then
     git clone "$REPO_URL" "$REPO_DIR" || exit 1
-  elif [ "$NO_PULL" != 1 ]; then
-    git -C "$REPO_DIR" pull --ff-only || echo "WARNING: git pull failed, using the code that is already there"
   fi
+  if [ "$NO_PULL" != 1 ]; then
+    B=${BRANCH:-main}
+    if [ "$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)" != "$B" ]; then
+      git -C "$REPO_DIR" fetch origin "$B" && git -C "$REPO_DIR" checkout -q -B "$B" "origin/$B" \
+        || echo "WARNING: could not switch to branch $B, using $(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)"
+    fi
+    git -C "$REPO_DIR" pull --ff-only origin "$B" || echo "WARNING: git pull failed, using the code that is already there"
+  fi
+  echo "code: branch $(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD) at $(git -C "$REPO_DIR" log -1 --format=%h)"
   [ -f "$APP_DIR/g2_app.py" ] ;;
 p72)  # python packages
   check() { python3 -c "import ultralytics, cv2, torch" 2>/dev/null; }
@@ -272,6 +286,7 @@ run_app)  # P8.1, started with 'docker exec -d'
   mkdir -p outputs/app
   load_gdk >> "outputs/app/app_$STAMP.log" 2>&1 || exit 1
   exec python3 -u g2_app.py --source g2 --tts print --asr none --port "$PORT" --save-raw ${APP_CONFIG:+--config "$APP_CONFIG"} \
+    --dialogue "${DIALOGUE:-template}" ${LLM_MODEL:+--llm-model "$LLM_MODEL"} \
     </dev/null >> "outputs/app/app_$STAMP.log" 2>&1 ;;
 app_running)
   pgrep -f "g2_app.py" >/dev/null ;;
@@ -302,6 +317,8 @@ for line in lines:
     except ValueError:
         continue
     clean = lambda v: str(v or "").replace("\t", " ").replace("\n", " ")
+    if (d.get("dialogue") or {}).get("intent") not in (None, "intro", "visual"):
+        continue    # Packman small talk / general questions: no shirt color to check
     print("\t".join([clean(d.get("time")), clean(d.get("name")) or "?", clean(d.get("sentence"))]))
 PY
   ;;
@@ -539,13 +556,29 @@ cin p73 || die "model download failed" "Is there internet on this PC? Start the 
 ok "models/yolov8n-pose.pt present"
 
 # ------------------------------------------------------------------ Part 8: demo
+step P8.0 "Packman dialogue (local Llama on this PC)"
+if [ "$DIALOGUE" = llama ]; then
+  want=${LLM_MODEL:-llama3.3:70b}
+  tags=$(curl -s -m 3 "$OLLAMA_URL/api/tags" 2>/dev/null)
+  if [ -z "$tags" ]; then
+    warn "Ollama is not running ($OLLAMA_URL): greetings and 'how was your day' still work, other questions get a short fallback. Start it: sudo systemctl start ollama"
+  elif [[ "$tags" != *"\"$want\""* ]]; then
+    warn "Ollama runs, but the model $want is not installed (ollama list). Other questions get a short fallback."
+  else
+    ok "Llama $want ready: the robot answers questions as Packman (first answer can take 1-2 min while the model loads)"
+  fi
+else
+  info "fixed sentences only (G2_DIALOGUE=$DIALOGUE)"
+fi
+
 step P8.1 "Start the shirt-color program"
 cin app_running && { info "an old copy of the program is running, stopping it first"; cin stop >/dev/null; }
 # results.jsonl lines from EARLIER runs. Counted before the program starts, so web-page answers given at any
 # time in this run (also while P8.3 waits) are asked about later.
 read -r SEEN _ < <(cin counts)
 [ -n "$APP_CONFIG" ] && info "extra program config: $APP_CONFIG"
-dk exec -d -e "APP_DIR=$APP_DIR" -e "STAMP=$STAMP" -e "PORT=$PORT" -e "APP_CONFIG=$APP_CONFIG" "$CT" bash /tmp/g2lab.sh run_app \
+dk exec -d -e "APP_DIR=$APP_DIR" -e "STAMP=$STAMP" -e "PORT=$PORT" -e "APP_CONFIG=$APP_CONFIG" \
+  -e "DIALOGUE=$DIALOGUE" -e "LLM_MODEL=$LLM_MODEL" "$CT" bash /tmp/g2lab.sh run_app \
   || die "could not start g2_app.py"
 APP_STARTED=1
 ready=0
@@ -601,6 +634,7 @@ record_web() {  # answers to questions typed on the web page (or in the app) sin
 }
 
 info "You can also ask on the web page (e.g. 'hi, I am Tom'). The script asks for the real color of those answers too."
+[ "$DIALOGUE" = llama ] && info "Talk to Packman on the web page too: 'How was your day?', 'What color is my shirt?', 'Who is Donald Trump?', 'Tell me a joke.' (answers in the app log)"
 while true; do
   record_web
   CUR=P8.4

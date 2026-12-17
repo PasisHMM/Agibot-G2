@@ -68,10 +68,15 @@ the GPU by itself, which takes about 1–1.5 minutes. **Nothing has to be downlo
   ```
   Answers appear on `ros2 topic echo /llm/response` (in another container terminal), in the dashboard, and in
   `llm.log`. ROS commands only work **inside the container**, not in a normal PC terminal.
-- **Greeting rule:** "Hello, my name is X" or "Hello, I am X" gets the fixed answer
-  "Nice to meet you X, You have a nice _color_ _garment_!" (garment: t-shirt, long-sleeved top, sleeveless top, jacket, or top), using the shirt color YOLO currently sees. It's instant and
-  doesn't use Llama. Without current YOLO data, Llama answers normally. Turn it off with `greeting_template: false`
-  in `llm.yaml`.
+- **Packman dialogue** (`g2_shirt_color/intents.py`, `llm.py`): the robot is called Packman.
+  - Introductions ("Hi, I'm X", "You can call me X", …) get a fixed greeting, rotating between
+    "Hello, X, nice to meet you! My name is Packman! You have nice _color_ _garment_!" / "… I like your _color_ _garment_!"
+    / "… Your _color_ _garment_ suits you well!"; a suit gets "… Your suit looks classy!". Instant, no Llama.
+  - "How was your day?" and variations: two fixed answers with the visitor's name. Instant.
+  - Questions about the visitor's own clothes go to Llama **with** the camera data; everything else goes to Llama
+    **without** camera data (short, one or two sentences). Phrasings the rules don't know are routed by Llama itself.
+  - The visitor's name is remembered until the next introduction. Greeting presets off: `greeting_template: false`.
+  - Real-model check: `python3 scripts/llm_dialogue_check.py` (or `demo_full.sh --dialogue-check`).
 
 ## Settings (`g2-shirt-color/configs/llm.yaml`)
 
