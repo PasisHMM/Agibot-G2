@@ -54,3 +54,25 @@ Stop saying "shirt" for every garment. With what we already have (YOLO pose keyp
 ## Next
 - Check on the labeled robot pictures (`*_raw.png` from `--save-raw`, plan Part C3). Record the garment type next to the real garment, then tune the `garment:` thresholds in a robot profile if needed.
 - Push `feature/garment-rules` as its own branch when the user says so.
+
+## Update: skin tones (same day, after the user asked about Black people)
+
+**Problem found.** I measured the first version on seven skin tones (very light to deepest) against black, navy, white and red torsos, in normal light and at 60 % brightness.
+- The old YCrCb range (Cr 135–175, Cb 85–135) **missed** a medium tone (198, 134, 66) and the deepest tone (45, 34, 30) in normal light, and a very dark tone in dim light.
+- A missed skin test made the forearm "not skin", which the first version turned into **"long-sleeved top"**. So people whose skin the test missed would have got a **wrong** word, not just a neutral one.
+
+**Fix:**
+1. **Wider skin range:** Chai & Ngan, Cr 133–173, Cb 77–127. Skin is now detected for all seven tones in normal light, and for six of seven in dim light. The deepest tone in dim light gives "unknown", which means no decision.
+2. **"Long sleeves" needs positive evidence.** The forearm must match the torso fabric. A forearm of "another color" gives no vote, because it could be a sleeve or skin the test missed. The result is then "top", never a wrong word.
+3. **Black or very dark clothing** (torso median V < `dark_torso_v` = 70): a "same fabric" forearm is not trusted, because dark skin and black fabric look alike. Such people get "top" instead of "long-sleeved top". The cost: a black long-sleeved top is now called "top".
+
+**New tests:**
+- 7 tones × 4 torso colors: a t-shirt is recognized for every tone.
+- 7 × 4 in a dim frame (50 %): bare arms are never called "long-sleeved".
+- Black long sleeves give "top".
+- `pytest -q`: **224 passed, 1 skipped**.
+
+**Remaining limits:**
+- Brown, khaki, camel, pink and olive **fabrics** fall inside the skin range. They were already inside the old range for brown, khaki, pink and olive. So a sleeve in one of these colors over a torso of another color can be taken for bare skin, and the person is called "t-shirt".
+- On the deepest tones in backlit frames the rule gives "top".
+- The tones are synthetic RGB values. Real robot pictures of people with different skin tones are still needed (plan C3).

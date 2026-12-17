@@ -4,13 +4,19 @@ Rules (per person, only when the torso color was measured):
   sleeves      forearm (elbow -> wrist) and upper arm (shoulder -> elbow) pixels are compared with the torso:
                forearm skin + upper arm fabric  -> short sleeves      -> "t-shirt"
                forearm skin + upper arm skin    -> no sleeves         -> "sleeveless top"
-               forearm not skin                 -> long sleeves       -> "long-sleeved top"
+               forearm = torso fabric           -> long sleeves       -> "long-sleeved top"
+               forearm another color            -> no decision (could be a sleeve OR skin the skin test missed)
   open front   the torso's middle strip differs from both side strips while the sides match each other
                (an open jacket / cardigan over another top)            -> "jacket" (color = the side strips)
 Anything not clear -> "top". The type is a cautious guess: the sentence says "top" rather than a wrong word.
 
-Known limits: skin detection (YCrCb) is unreliable when the garment itself is skin-colored (beige, light brown,
-orange, pink) and in very dark frames; then sleeves stay "unknown". Arms behind the back or crossed are skipped.
+Skin tones: the YCrCb skin range (Chai & Ngan: Cr 133-173, Cb 77-127) uses chroma, not brightness, so it covers
+light to very dark skin in normal light (tests/test_garment.py checks seven tones). It fails for the deepest tones
+in dark / backlit frames. A missed skin test must never turn into a wrong word, so "long sleeves" needs POSITIVE
+evidence (the forearm matches the torso fabric) and is not trusted on very dark clothing, where dark skin and
+dark fabric look alike. Then the word is the neutral "top".
+Known limits: skin-colored garments (beige, light brown, orange, pink) -> sleeves "unknown". Arms behind the back
+or crossed are skipped.
 """
 from __future__ import annotations
 
@@ -33,6 +39,8 @@ DEFAULTS = {
     "min_v": 35,                  # arm pixels darker than this (median V) -> too dark to judge
     "open_center_de": 28.0,       # middle strip vs sides at least this different
     "open_sides_de": 16.0,        # ... while the two sides are at most this different
+    "dark_torso_v": 70,           # torso median V below this: "same fabric" forearm is not trusted (dark skin vs
+                                  # black clothing cannot be told apart) -> no long-sleeve decision
 }
 
 
@@ -48,7 +56,7 @@ def _de(a_bgr: np.ndarray, b_bgr: np.ndarray) -> float:
 
 def _skin_share(pixels_bgr: np.ndarray) -> float:
     ycc = cv2.cvtColor(pixels_bgr.reshape(-1, 1, 3), cv2.COLOR_BGR2YCrCb).reshape(-1, 3)
-    skin = (ycc[:, 1] >= 135) & (ycc[:, 1] <= 175) & (ycc[:, 2] >= 85) & (ycc[:, 2] <= 135)
+    skin = (ycc[:, 1] >= 133) & (ycc[:, 1] <= 173) & (ycc[:, 2] >= 77) & (ycc[:, 2] <= 127)
     return float(skin.mean()) if len(skin) else 0.0
 
 
@@ -84,6 +92,7 @@ def sleeves(frame: np.ndarray, k: np.ndarray, torso_pix: np.ndarray, kpt_conf: f
     sw = float(np.linalg.norm(k[L_SHOULDER, :2] - k[R_SHOULDER, :2]))
     r = max(1, int(round(c["patch_ratio"] * sw)))
     votes, evidence = [], []
+    dark_torso = len(torso_pix) > 0 and float(np.median(torso_pix.max(axis=1))) < c["dark_torso_v"]
     for s, e, wr in ((L_SHOULDER, L_ELBOW, L_WRIST), (R_SHOULDER, R_ELBOW, R_WRIST)):
         if not (ok[e] and ok[wr]):
             continue
@@ -97,8 +106,9 @@ def sleeves(frame: np.ndarray, k: np.ndarray, torso_pix: np.ndarray, kpt_conf: f
             if skin_unreliable:
                 continue
             votes.append("none" if u_cls == "skin" else "short")
-        else:
+        elif f_cls == "same" and not dark_torso:
             votes.append("long")
+        # "other": a sleeve of another color, or skin the test missed -> no vote (never a wrong word)
     if not votes or len(set(votes)) > 1:
         return "unknown", evidence
     return votes[0], evidence

@@ -115,3 +115,32 @@ def test_perception_and_llm_use_the_garment(sc):
     assert ctx["currently_visible_people"][0]["upper_garment"]["type"] == "t-shirt"
     assert greeting_answer(ctx, "Hello, my name is Anna").endswith("t-shirt!")
     assert "t-shirt" in fallback_answer(ctx, "what do you see?")
+
+
+# --- skin tones: the sleeve rule must work for light to very dark skin, and a missed skin test must never
+# turn into a wrong "long-sleeved" (it may only fall back to the neutral "top")
+TONES = {"very light": (255, 224, 196), "light": (224, 172, 140), "medium": (198, 134, 66), "tan": (141, 85, 36),
+         "dark": (92, 58, 40), "very dark": (60, 40, 32), "deepest": (45, 34, 30)}
+NAVY = (25, 30, 70)
+
+
+@pytest.mark.parametrize("tone", list(TONES))
+@pytest.mark.parametrize("torso", [BLACK, NAVY, WHITE, RED], ids=["black", "navy", "white", "red"])
+def test_t_shirt_recognized_for_every_skin_tone(sc, tone, torso):
+    _, p = run(sc, torso, torso, TONES[tone])
+    assert p["garment"]["type"] == "t-shirt", (tone, p["garment"])
+
+
+@pytest.mark.parametrize("tone", list(TONES))
+@pytest.mark.parametrize("torso", [BLACK, NAVY, WHITE, RED], ids=["black", "navy", "white", "red"])
+def test_dim_frame_never_calls_bare_arms_long_sleeved(sc, tone, torso):
+    frame, dets = person_scene(torso, torso, TONES[tone])
+    dim = (frame.astype(np.float32) * 0.5).astype(np.uint8)            # underexposed like the 2026-12-16 robot runs
+    p = sc.analyze_detections(dim, dets)["persons"][0]
+    assert p.get("garment", {}).get("type", "top") in ("t-shirt", "top"), (tone, p.get("garment"))
+
+
+def test_black_long_sleeves_are_not_trusted(sc):
+    # dark skin and black fabric look alike: on black clothing the "same fabric" forearm gives no decision
+    _, p = run(sc, BLACK, BLACK, BLACK)
+    assert p["garment"]["type"] == "top", p["garment"]
