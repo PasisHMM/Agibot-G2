@@ -28,7 +28,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from g2_shirt_color import ShirtColorYOLO, compact, load_config, parse_name
+from g2_shirt_color import ShirtColorYOLO, compact, load_config, parse_name, target_person
+from g2_shirt_color.gesture import GateConfig, GestureTrigger, make_backend
 from g2_shirt_color.annotate import draw
 from webview import WebView
 
@@ -103,6 +104,18 @@ class App:
             self.source = FolderSource(args.source)
         else:
             self.source = OpenCVSource(args.source)
+
+        # greeting -> wave (off by default; see g2_shirt_color/gesture.py and docs/plans/2026-12-18-lab-camera-plan.md)
+        backend = make_backend(args.gesture, args.gesture_cmd, args.gesture_python, args.gesture_udp_port,
+                               args.gesture_confirm_estop)
+        self.gesture = None
+        if backend:
+            gate = GateConfig(min_distance_m=args.gesture_min_distance, require_distance=not args.gesture_allow_no_depth,
+                              cooldown_s=args.gesture_cooldown)
+            self.gesture = GestureTrigger(backend, gate, log=lambda m: print(m, flush=True))
+            print(f"[gesture] wave after greetings: backend={backend.name} min_distance={gate.min_distance_m} m "
+                  f"cooldown={gate.cooldown_s} s" + ("  ** MOVES THE ROBOT **" if backend.moves_robot else ""),
+                  flush=True)
 
         self.web = None
         if args.port:
@@ -179,6 +192,8 @@ class App:
                                               name=burst_name)
                     self.say(r["sentence"])
                     rec = dict(compact(r), source=burst_src, time=time.strftime("%Y-%m-%d %H:%M:%S"))
+                    if self.gesture and burst_name:  # a name -> the sentence is the greeting ("nice to meet you")
+                        rec["gesture"] = self.gesture.on_greeting(target_person(r), burst_name)
                     self.log.write(json.dumps(rec) + "\n")
                     self.log.flush()
                     view = self.show(frame, r, [f"total {r['timings_ms']['total']:.0f} ms"])
@@ -233,6 +248,20 @@ def main():
     ap.add_argument("--imgsz", type=int)
     ap.add_argument("--model")
     ap.add_argument("--save-dir", default="outputs/app")
+    g = ap.add_argument_group("greeting gesture (off by default; the command/python backends MOVE THE ROBOT)")
+    g.add_argument("--gesture", default="off", choices=["off", "dry-run", "command", "python", "udp"],
+                   help="what to do after a greeting: dry-run = only log; command/python = the lab's wave code; "
+                        "udp = g2-gestures simulation app")
+    g.add_argument("--gesture-cmd", default="", help="command backend: shell command that performs one wave")
+    g.add_argument("--gesture-python", default="", help="python backend: FILE.py:FUNCTION that performs one wave")
+    g.add_argument("--gesture-udp-port", type=int, default=47121)
+    g.add_argument("--gesture-min-distance", type=float, default=1.5,
+                   help="wave only if the target person is at least this far (meters, from depth)")
+    g.add_argument("--gesture-cooldown", type=float, default=15.0, help="seconds between two waves")
+    g.add_argument("--gesture-allow-no-depth", action="store_true",
+                   help="also wave when the distance is unknown (simulation / tests only)")
+    g.add_argument("--gesture-confirm-estop", action="store_true",
+                   help="required for command/python: a person stands at the emergency stop, nobody within reach")
     ap.add_argument("--save-raw", action="store_true",
                     help="on each answer also save the raw frame (<time>_raw.png) and depth in meters (<time>_depth.npy)")
     args = ap.parse_args()

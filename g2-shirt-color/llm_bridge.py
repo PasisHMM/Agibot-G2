@@ -8,7 +8,9 @@ ROS 2 mode (default):
   publishes   /llm/response           (std_msgs/String JSON: request_id, user, text, ok, error, latency_ms, ...)
               /llm/status             (std_msgs/String JSON every 2 s: backend health, last latency)
   Independent of Isaac Sim: the same node works with the physical-robot perception later.
-  The answer is text only. Nothing here moves the robot or executes commands.
+  The answer is text only. Nothing here moves the real robot.
+  Optional (simulation): --gesture udp sends "play arm_wave" to the g2-gestures Isaac Sim app after every GREETING
+  answer (the fixed "Nice to meet you <name>, ..." rule, never after free Llama text); --gesture dry-run only logs.
 
 Without ROS (testing Llama separately, replay on a laptop):
   python3 llm_bridge.py --check                               # is Ollama up, is the model pulled?
@@ -27,6 +29,8 @@ import threading
 import time
 from pathlib import Path
 
+from g2_shirt_color.gesture import GateConfig, GestureTrigger, is_greeting_answer
+from g2_shirt_color.gesture import make_backend as make_gesture_backend
 from g2_shirt_color.llm import AsyncAsker, LlmAgent, load_llm_config, make_backend
 
 
@@ -112,6 +116,11 @@ def run_ros(args, ros_args) -> int:
     pub = node.create_publisher(String, "/llm/response", 10)
     pub_status = node.create_publisher(String, "/llm/status", 10)
     ids = itertools.count(1)
+    gesture = None
+    if args.gesture != "off":  # simulation only: off / dry-run / udp (no robot-moving backends here)
+        gesture = GestureTrigger(make_gesture_backend(args.gesture, udp_port=args.gesture_udp_port),
+                                 GateConfig(require_distance=False, cooldown_s=args.gesture_cooldown),
+                                 log=lambda m: node.get_logger().info(m))
 
     def on_answer(a: dict) -> None:
         msg = {k: a.get(k) for k in ("request_id", "time", "user", "text", "ok", "error", "fallback",
@@ -120,6 +129,8 @@ def run_ros(args, ros_args) -> int:
         pub.publish(String(data=json.dumps(msg, ensure_ascii=False)))
         node.get_logger().info(f"ROBOT ({answer_tag(a)} {a['latency_ms']:.0f} ms): {a['text']}"
                                + ("" if a["ok"] else f"  [error: {a.get('error')}]"))
+        if gesture and is_greeting_answer(a):
+            gesture.on_greeting(None, a.get("user"))
 
     asker = AsyncAsker(agent, on_answer, int(agent.cfg["queue_size"]))
 
@@ -193,6 +204,10 @@ def main() -> int:
     ap.add_argument("--chat", action="store_true", help="interactive questions in this terminal, no ROS")
     ap.add_argument("--perception", help="perception JSON/JSONL file for --ask / --chat (replay)")
     ap.add_argument("--stdin", action="store_true", help="ROS mode: also read questions from this terminal")
+    ap.add_argument("--gesture", default="off", choices=["off", "dry-run", "udp"],
+                    help="ROS mode, simulation: wave after GREETING answers (udp = g2-gestures app)")
+    ap.add_argument("--gesture-udp-port", type=int, default=47121)
+    ap.add_argument("--gesture-cooldown", type=float, default=10.0)
     args, ros_args = ap.parse_known_args()
     if args.check or args.ask or args.chat:
         return run_offline(args)
