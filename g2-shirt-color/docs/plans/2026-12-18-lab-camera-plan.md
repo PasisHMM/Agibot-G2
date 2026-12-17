@@ -1,7 +1,7 @@
-# Lab plan, Friday 2026-12-18: head camera exposure, depth background cut, color calibration
+# Lab plan, Friday 2026-12-18: head camera exposure, depth background cut, color calibration, wave gesture
 
 **For:** Claude Code on the lab PC (`sf@Precision-5860-Tower`), working with the team member who is in the lab.
-**Written:** 2026-12-17 on the laptop, after the first real-robot runs (2026-12-16).
+**Written:** 2026-12-17 on the laptop, after the first real-robot runs (2026-12-16). Part E (wave after the greeting) added the same day.
 
 ## 0. Read first
 
@@ -14,7 +14,7 @@
 
 ## 1. Rules (do not break these)
 
-- **Never move the robot.** Do not call `MotionControl`, `joint_control_request`, `mode_switch`, `normal_navi`, `mc_example.py` or anything else that moves it. Reading cameras is the only robot action in this plan.
+- **The robot moves only in Part E**, only with the wave that already ran safely in the lab, only with a person at the emergency stop and nobody within reach of the arms, and only after the team member says go. Parts A–D never move it: do not call `MotionControl`, `joint_control_request`, `mode_switch`, `normal_navi`, `mc_example.py` or anything else that moves the robot outside Part E.
 - **Do not delete or recreate the container `g2dev`.** The GDK and the packages are installed there.
 - **Camera settings:**
   - Change them only with the team member's OK.
@@ -164,8 +164,78 @@ If depth is **not** aligned, write that in the report with the overlay numbers a
 
 Same as C3: the labeled raw pictures, with and without `depth.background_mask`.
 
-## 6. End of session checklist
+## 6. Part E: wave after the greeting ("Nice to meet you" + wave)
 
+**Background:**
+- The wave was tested on the real robot from the lab PC. That code is **not on GitHub**; it lives only on this PC.
+- On 2026-12-17 the hook was prepared in our code. Only the robot's wave code has to be **connected** to it. Do not write a new motion.
+
+### What already exists (on `main`)
+
+- `g2_shirt_color/gesture.py` decides **whether** a wave may start, then hands the motion to a backend.
+  - **Safety gate:**
+    - the target person is measured by depth at `>= 1.5 m`; no depth means no wave;
+    - the previous wave must be finished;
+    - 15 s cooldown;
+    - at most 20 waves per session.
+  - **Backends:** `off` (default), `dry-run` (only logs), `command` (shell command), `python` (`FILE.py:FUNCTION`), `udp` (simulation app).
+  - `command` and `python` move the robot. They refuse to start without `--gesture-confirm-estop`.
+- `g2_app.py` (real robot): after a greeting ("Hello <name>, nice to meet you! …") it calls the gesture hook.
+  - The decision is logged as `[gesture] wave for <name>: START/skip (reason)`.
+  - It is stored as `gesture` in `results.jsonl`.
+  - A failing wave never stops the demo.
+- `llm_bridge.py` (simulation, Llama): `--gesture udp` sends `play arm_wave right` to `g2-gestures/robot_omnihand_app.py` (UDP 47121) after every **GREETING** answer.
+  - GREETING is the fixed `meta.rule == "greeting"` answer. Free Llama text never triggers a wave, even if it says "nice to meet you".
+  - Only `off`, `dry-run` and `udp` are allowed here.
+- Tests: `tests/test_gesture.py` (17 tests).
+
+### E1. Find the lab's wave code
+
+1. Ask the team member how the wave was started on Wednesday or Thursday: a script on this PC, a Python file, a GDK call, a ROS service, or the robot's tablet app.
+2. Find it on this PC, e.g. `ls -lt ~ ~/Agibot-G2 ~/g2_code 2>/dev/null | head`, `git -C ~/Agibot-G2 status`, or files with `MotionControl` / `joint_control_request` / `wave` changed since 2026-12-16.
+3. **Commit it into the repo** as `g2-shirt-color/robot/lab_wave.py`, or as `.sh` if it is a shell script.
+   - Strip IPs/passwords/tokens if present.
+   - Keep the exact joint values that ran safely.
+   - Add a header comment: where it came from, the date, who tested it, and which arm.
+
+### E2. Make it callable as ONE wave
+
+- `python` backend: the file must have a function `wave()` that performs **one complete wave and returns** (blocking). It ends in a safe pose: arm down or the start pose.
+  - It must not call `gdk_release()`: `g2_app.py` already holds a GDK session in the same process.
+  - It must not start a second `gdk_init()`. Reuse the running session if the wave needs `MotionControl` in the same process; otherwise use the `command` backend, which runs a separate process.
+  - Check with the team member which is safer for this robot.
+- `command` backend: a script that performs one wave and exits with code 0, or not 0 on error.
+- If the wave was started from the tablet app or a ROS service, write the exact call into a small script and use the `command` backend.
+
+### E3. Test in this order (stop at the first problem)
+
+| Step | Command (inside `g2dev`, in `/root/g2_code/Agibot-G2/g2-shirt-color`, after `source ~/.cache/agibot/app/env.sh`) | Expected |
+|---|---|---|
+| 1. dry run, no motion | `python3 g2_app.py --source g2 --tts print --asr none --gesture dry-run` | after `my name is <name>`: `[gesture] … START (ok)` only when the person stands ≥ 1.5 m away; closer → `skip (person too close …)` |
+| 2. lab wave alone | run the lab's wave once, exactly as on Wednesday | the same safe wave |
+| 3. connected | add `--gesture python --gesture-python robot/lab_wave.py:wave --gesture-confirm-estop` (or `--gesture command --gesture-cmd "bash robot/lab_wave.sh" --gesture-confirm-estop`) | the greeting is printed, then one wave; the next greeting within 15 s → `skip (cooldown …)` |
+
+Rules for step 3:
+- One person at the emergency stop.
+- Nobody within reach of the arms.
+- The person greeted stands **≥ 1.5 m** away. Measure it once: the program prints the distance in `results.jsonl` (`gesture.distance_m`).
+- **Do not** add the gesture to `g2_demo.sh`. The lab script promises "it never moves the robot", so gesture tests run with the manual command above.
+
+**Simulation (optional):** start `g2-gestures/demo_robot_omnihand.sh` and the shirt-color sim with `llm_bridge.py --gesture udp`, then greet.
+- **GPU memory:** Llama 70B plus two Isaac Sims may not fit (see `docs/USABILITY_TEST_FULL_DEMO.md`). Try `--gesture dry-run` first.
+
+### E4. Record
+
+- In the report:
+  - where the wave code came from;
+  - which backend was used;
+  - the distances and decisions (`START` / `skip` reasons);
+  - anything unexpected in the motion.
+- Commit `robot/lab_wave.*` (no secrets), plus any tests for it.
+
+## 7. End of session checklist
+
+- [ ] Robot arm in a safe pose; gesture runs stopped (Ctrl+C in `g2_app.py`).
 - [ ] All camera settings restored, or the team member explicitly said to keep a value; the value is written in the report.
 - [ ] No pictures, names or credentials staged: `git status`, `git diff --cached --stat`.
 - [ ] `pytest -q` in `g2-shirt-color` passes. Run it in the laptop-equivalent environment or the `geniesim3` container, as the system map says.
