@@ -69,7 +69,7 @@ the GPU by itself, which takes about 1–1.5 minutes. **Nothing has to be downlo
   Answers appear on `ros2 topic echo /llm/response` (in another container terminal), in the dashboard, and in
   `llm.log`. ROS commands only work **inside the container**, not in a normal PC terminal.
 - **Greeting rule:** "Hello, my name is X" or "Hello, I am X" gets the fixed answer
-  "Nice to meet you X, You have a nice _color_ shirt!", using the shirt color YOLO currently sees. It's instant and
+  "Nice to meet you X, You have a nice _color_ _garment_!" (garment: t-shirt, long-sleeved top, sleeveless top, jacket, or top), using the shirt color YOLO currently sees. It's instant and
   doesn't use Llama. Without current YOLO data, Llama answers normally. Turn it off with `greeting_template: false`
   in `llm.yaml`.
 

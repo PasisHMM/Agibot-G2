@@ -43,6 +43,15 @@ depth:
   max_distance_m: 3.5            # ignore people farther away (only when a depth image is given)
   scale: 0.001                   # depth units -> meters (G2 head depth is uint16 millimeters)
 
+garment:                         # upper-garment type from pose + pixels, no extra model (g2_shirt_color/garment.py)
+  enabled: true                  # false = the sentence says "shirt" as before
+  patch_ratio: 0.07              # arm sample radius = ratio x shoulder width
+  skin_share: 0.55               # skin pixels share that makes a forearm / upper arm "skin" (YCrCb)
+  same_de: 22.0                  # Lab distance below -> arm is the same fabric as the torso
+  min_v: 35                      # arm darker than this (median V) -> too dark to judge
+  open_center_de: 28.0           # open jacket: middle strip differs from the sides by at least this ...
+  open_sides_de: 16.0            # ... while the left and right strips differ by at most this
+
 color:
   v_black: 60                    # v below -> black
   s_achromatic: 40               # s below -> gray / white

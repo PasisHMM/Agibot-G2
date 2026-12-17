@@ -95,7 +95,7 @@ answer appears in the conversation area of the dashboard.
 
 | # | Question | Expected answer | Expected time |
 |---|---|---|---|
-| 1 | `Hello, my name is Anna` | exactly: `Nice to meet you Anna, You have a nice <color> shirt!` (the color YOLO sees on the person in front) | instant (fixed rule, no Llama) |
+| 1 | `Hello, my name is Anna` | exactly: `Nice to meet you Anna, You have a nice <color> <garment>!` (the color YOLO sees on the person in front; <garment> = t-shirt, long-sleeved top, sleeveless top, jacket, or top if unsure) | instant (fixed rule, no Llama) |
 | 2 | `Hello, I am Tom` | same form, with Tom | instant |
 | 3 | `What can you see in front of you?` | a few sentences about the people and their shirt colors | 4–6 s (the very first question can take longer if Llama was unloaded) |
 | 4 | `How many people are wearing red?` | one (the scene has red, blue, green, yellow, white, black; counts only people the camera sees) | 4–6 s |

@@ -358,7 +358,7 @@ http://localhost:5001
 
 **P8.5** ⚙️ SCRIPT (a person can also do it) — On the web page, type `my name is Anna` in the text box and click **Trigger**. (You can also type the same line in the terminal and press Enter.)
 
-**P8.6** 👤 MANUAL — ✅ After 1–2 seconds a sentence appears, for example: *Hello Anna, nice to meet you! You have a nice blue shirt.* Check: is that really the shirt color?
+**P8.6** 👤 MANUAL — ✅ After 1–2 seconds a sentence appears, for example: *Hello Anna, nice to meet you! You have a nice blue t-shirt.* (the garment word is t-shirt, long-sleeved top, sleeveless top, jacket, or just top when unsure). Check: is that really the color? The color question in the script is about the color only.
 
 **P8.7** ⚙️ SCRIPT — Results are saved on the PC in `~/g2_code/Agibot-G2/g2-shirt-color/outputs/app/`: `results.jsonl` (one line per answer) and a picture `*_trigger.jpg` for each answer.
 

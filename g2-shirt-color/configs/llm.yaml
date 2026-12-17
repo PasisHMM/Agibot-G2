@@ -23,5 +23,6 @@ stale_after_s: 3.0               # perception older than this is "stale" and nev
 history_s: 600                   # how long previously observed people are remembered
 queue_size: 4                    # pending questions; more -> "busy" answer
 greeting_template: true          # "Hello, my name is X" / "Hello, I am X" + current YOLO shirt color ->
-                                 # "Nice to meet you X, You have a nice <color> shirt!" (no LLM call; false = LLM answers)
+                                 # "Nice to meet you X, You have a nice <color> <garment>!" (no LLM call; false = LLM answers)
+                                 # <garment> = t-shirt / long-sleeved top / sleeveless top / jacket / top (garment rules)
 fallback: template               # template = short data-only answer if the LLM fails; none = no answer

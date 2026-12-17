@@ -10,6 +10,7 @@ from collections import Counter
 import cv2
 import numpy as np
 
+from .garment import analyze_garment, vote_garment
 from .color import PATTERN, UNKNOWN, apply_gains, classify_pixels, exposure_gain, filter_pixels, wb_gains
 from .config import load_config, resolve_path
 from .dialogue import make_sentence
@@ -213,6 +214,11 @@ class ShirtColorYOLO:
                     p_gains = (np.ones(3) if gains is None else np.asarray(gains)) * fg
             pixels = filter_pixels(apply_gains(crop[mask > 0], p_gains), cfg["filters"])
             col = classify_pixels(pixels, cfg["color"], cfg["filters"]["min_pixels"])
+            if col is not None and (cfg.get("garment") or {}).get("enabled") and not col.get("unknown") \
+                    and col["upper_color"] != UNKNOWN:
+                col = dict(col, pattern=col.get("pattern") or col["upper_color"] == PATTERN)
+                person["garment"] = analyze_garment(frame_bgr, k, torso.polygon, pixels, col, cfg,
+                                                    cfg["detection"]["kpt_conf"], p_gains)
             t_color += time.perf_counter() - t0
             if col is None:
                 person.update(status="skipped", reason="no torso pixels")
@@ -270,7 +276,14 @@ class ShirtColorYOLO:
                 chosen = r
         chosen = dict(chosen)
         chosen["burst"] = {"frames": len(frames), "votes": dict(Counter(v for v in votes if v))}
+        chosen["persons"] = [dict(p) for p in chosen["persons"]]
         tp = next((p for p in chosen["persons"] if p["person"] == chosen["target"]), None)
+        if tp is not None and "garment" in tp:  # the garment type is voted over the burst as well
+            g = vote_garment([p.get("garment") for p in target_of if p])
+            if g is not None:
+                tp["garment"] = g
+                chosen["burst"]["garment_votes"] = dict(Counter(p["garment"]["type"] for p in target_of
+                                                                if p and p.get("garment")))
         chosen["sentence"] = make_sentence(tp, name)
         chosen["timings_ms"] = dict(chosen["timings_ms"], total=_ms(t0))
         return chosen
@@ -285,7 +298,7 @@ def compact(result: dict) -> dict:
     keep = ("person", "track_id", "box", "conf", "kpt_conf", "facing", "distance_m", "status",
             "reason", "upper_color", "share", "second_color", "second_share", "mean_rgb", "sure",
             "torso_method", "votes", "color_confidence", "unknown", "raw_color", "vote_share",
-            "base_color", "n_pixels")
+            "base_color", "n_pixels", "garment", "exposure_gain")
     return {
         "persons": [{k: p[k] for k in keep if k in p} for p in result["persons"]],
         **{k: v for k, v in result.items() if k != "persons"},

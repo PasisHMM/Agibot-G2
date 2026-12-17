@@ -25,6 +25,10 @@ SYSTEM_PROMPT = """You are the internal language model of an AGIBOT G2 humanoid 
 Your visual perception is provided by an external YOLO-based perception system.
 Use the supplied structured observations as the source of truth about the environment.
 Never invent people, clothing colors, identities, locations, distances or other sensor measurements.
+Name each person's upper garment with the word in "upper_garment.type" (for example t-shirt, jacket,
+long-sleeved top, sleeveless top). If it is "top" or missing, say "top" or "clothes"; never call every garment a
+"shirt". For a jacket use "garment_color" and, if given, mention the "inner_color" top underneath.
+"shirt_color" is the dominant color of the whole upper body.
 Distinguish current observations from historical observations.
 If observations are missing, stale or uncertain, acknowledge the limitation.
 If a distance is null or "unavailable", say that you have no distance measurement; do not estimate one.
@@ -57,7 +61,7 @@ _GREETING_RE = re.compile(
     r"([A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ'\-]*)",
     re.IGNORECASE,
 )
-GREETING_TEXT = "Nice to meet you {name}, You have a nice {color} shirt!"
+GREETING_TEXT = "Nice to meet you {name}, You have a nice {color} {garment}!"
 
 
 def greeting_name(text: str | None) -> str | None:
@@ -84,7 +88,10 @@ def greeting_answer(context: dict, user_text: str) -> str | None:
         p = next((q for q in people if q.get("selected_target")), None)
     if p is None or p.get("note") or str(p.get("shirt_color", "unknown")).lower() in ("", "unknown", "none"):
         return None
-    return GREETING_TEXT.format(name=name, color=p["shirt_color"])
+    g = p.get("upper_garment") or {}
+    garment = g.get("type") or "shirt"          # no garment rules -> the old wording
+    color = g.get("garment_color") if garment == "jacket" and g.get("garment_color") else p["shirt_color"]
+    return GREETING_TEXT.format(name=name, color=color, garment=garment)
 
 
 class LLMError(RuntimeError):
@@ -231,6 +238,7 @@ def _person_view(p: dict, n: int) -> dict:
         "person": n,
         "track_id": p.get("track_id"),
         "shirt_color": p.get("shirt_color", "unknown"),
+        "upper_garment": p.get("upper_garment"),
         "color_confidence": p.get("color_confidence"),
         "detection_confidence": p.get("detection_confidence"),
         "position_in_image": p.get("relative_position"),
@@ -306,9 +314,9 @@ def fallback_answer(context: dict, user_text: str) -> str:
     people = context["currently_visible_people"]
     if not people:
         return hello + "I don't see anybody in front of me right now."
-    cols = [p["shirt_color"] for p in people]
+    cols = [f"{p['shirt_color']} {(p.get('upper_garment') or {}).get('type') or 'top'}" for p in people]
     desc = ", ".join(cols)
-    return hello + f"I can see {len(people)} {'person' if len(people) == 1 else 'people'}; shirt colors: {desc}. "\
+    return hello + f"I can see {len(people)} {'person' if len(people) == 1 else 'people'}; clothes: {desc}. "\
         "(My language model is unavailable, so this is a short automatic answer.)"
 
 

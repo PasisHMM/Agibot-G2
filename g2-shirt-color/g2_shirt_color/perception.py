@@ -57,6 +57,15 @@ def arm_pose(kpts, kpt_conf: float = 0.5) -> str:
     return "other"
 
 
+def _garment_view(g: dict | None) -> dict | None:
+    """Garment rules -> what the LLM may say. type 'top' = type not recognized."""
+    if not g:
+        return None
+    return {"type": g.get("type", "top"), "sleeves": g.get("sleeves", "unknown"),
+            "open_front": bool(g.get("open_front")), "garment_color": g.get("color"),
+            "inner_color": g.get("inner_color")}
+
+
 def build_perception(result: dict, source: str, cfg: dict | None = None, timestamp: float | None = None,
                      frame_stamp: float | None = None, frame_id: str = "", fps: float | None = None) -> dict:
     """Pipeline result (ShirtColorYOLO / compact) -> perception schema 1.0 dict."""
@@ -78,6 +87,7 @@ def build_perception(result: dict, source: str, cfg: dict | None = None, timesta
             "shirt_color": color if color is not None else "unknown",
             "shirt_color_raw": p.get("raw_color"),
             "second_color": p.get("second_color") if ok else None,
+            "upper_garment": _garment_view(p.get("garment")) if ok else None,
             "detection_confidence": round(float(p.get("conf", 0.0)), 3),
             "color_confidence": p.get("color_confidence") if ok else None,
             "distance_m": p.get("distance_m"),

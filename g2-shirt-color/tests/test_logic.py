@@ -80,7 +80,7 @@ def test_pipeline_without_model_reports_color_and_depth_filter():
     p = r["persons"][0]
     assert p["status"] == "ok" and p["base_color"] == "red"
     assert r["target"] == 1
-    assert r["sentence"] == "Hello Anna, nice to meet you! You have a nice red shirt."
+    assert r["sentence"] == "Hello Anna, nice to meet you! You have a nice red top."  # no arm keypoints -> "top"
 
     depth = np.full((480, 640), 5000, np.uint16)  # 5 m in millimeters
     r = sc.analyze_detections(frame, dets, depth=depth)
