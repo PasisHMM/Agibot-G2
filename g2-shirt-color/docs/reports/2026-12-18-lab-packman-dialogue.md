@@ -148,6 +148,10 @@ Findings:
 - Third try (15:16, after the team reported the robot can move again): **same failure**, no motion; `control_mode` still 255 before the try.
 - Fourth try (15:17, team asked to try again): **same failure**, no motion.
 - PC side compared with 2026-12-16: same link (`enp0s31f6`, MTU 1500), same command. Only difference found: `geniesim3` was running (host network). Stopped it (sheet 3.5) to rule it out; wave not yet retried after that.
+- After that the team moved the arms with the tablet; the tablet's own plan stopped at path_index 12 (planner: left thumb `hand_l_thumb_dip_link_0` vs `body_link2_0`, dist 0). Current pose then collision-free (no pairs), `control_mode` = 3 (motion service answering), right arm start `[-1.466, -1.184, -0.481, -0.163, 0.791, -0.1, -0.034]`.
+- Fifth try from that pose (15:23, team's go): **same `mc_impl_config.json` timeout**, no motion. So the robot can move (tablet), but config requests from the PC get no reply.
+- Checked, same as 2026-12-16: second NIC `enp3s0` (192.168.50.10) up then too; GDK DDS config `conf/dds/gdk_ros_domain.xml` (domain 4, peer 10.42.1.101, whitelist `${DEV_IP}`, unset then and now).
+- Untested idea: the tablet's Arm jog page may hold motion control; leave it (home screen) before the next try.
 - Open: find out on the robot why the config request times out (motion-control service state, logs; read-only SSH by the team member) or ask AgiBot. 4.3 connected test not run.
 - Open risk: a second GDK process (`robot_play.py`) while `g2_app.py` holds a GDK session has not been tried. Plan E3 step 2 (wave alone) first, then step 3 (connected).
 
