@@ -1,7 +1,7 @@
 # Lab test: `feature/packman-dialogue` (2026-12-18)
 
 Test sheet: `docs/LAB_TEST_2026-12-18_packman-dialogue.md`. Lab PC `Precision-5860-Tower`, run by Claude Code.
-Status: steps 1, 2, 3.1–3.4, 3.7 (evidence) done. 3.5–3.6 and 4.x still open (they need a real terminal, the team member, and for 4.x the robot).
+Status: steps 1, 2, 3.1–3.4, 3.7 (evidence), 4.1 done. 3.5–3.6, 4.2–4.3 still open.
 
 ## 1. Branch
 
@@ -83,6 +83,35 @@ Not run yet. Container `geniesim3` left running.
 - `/geniesim_assets/robot/G2_omnipicker/robot_fix.usda`: the payloads `robot_physics.usd` (variantSet `Physics`), `robot_sensor.usd` (`Sensor`) and `robot_robot.usd` (`Robot`, the robot geometry) are all variant payloads on the root prim `/genie`. Unloading the payload on `/genie` therefore unloads the robot model too. This supports the leading hypothesis: `spawn_people_publish.py` should deactivate/unload only the physics part (e.g. select the `Physics` variant `None`), not the `/genie` payload.
 
 ## 4. Real robot
+
+### 4.1 Lab script (`G2_BRANCH=feature/packman-dialogue`, default config, Llama dialogue)
+Run `20261218_155101`, started from a Terminal tab; the team member typed the sudo password and answered all prompts.
+- First attempt (run `20261218_154913`) stopped at P0 because the safety question got the default "N"; nothing ran. Second attempt went through.
+- P2–P6 OK (card `enp0s31f6`, robot ping 0.2–0.4 ms, GDK OK, camera 640×400 JPEG).
+- **P7.1** `code: branch feature/packman-dialogue at b94cd10` (branch tip, includes `f32b623`).
+- **P8.0** `Llama llama3.3:70b ready`.
+- P8.3 live picture confirmed on `http://localhost:5001`.
+
+P8.5 greetings (names replaced):
+
+| Person | ROBOT | Real color | Correct |
+|---|---|---|---|
+| person1 | … You have nice brown top! | light brown | yes |
+| person2 | … I like your gray sleeveless top! | red | **no** |
+| person3 (person2 again, typed "&lt;name&gt;2") | Hello, &lt;name&gt;, … Your dark red sleeveless top suits you well! I didn't quite understand that, could you please say something I can respond to? | dark red | yes |
+| person4 | … You have nice dark red sleeveless top! | dark red | yes |
+| person5 | … I like your gray long-sleeved top! | gray | yes |
+
+**4/5 colors correct.** Greetings are presets via rules (0.1–0.5 ms), except "my name is &lt;name&gt;2" (1106 ms).
+Findings:
+- "my name is &lt;name&gt;2": the name is cut before the digit and the leftover "2" is treated as a second request, so a Llama clarification ("I didn't quite understand that …") is appended to the greeting. Names with digits / trailing junk should not produce a second part.
+- person2 got "gray sleeveless" while wearing red: wrong color and probably wrong garment. The same person was correct a moment later (dark red).
+- Greeting preset grammar again: "You have nice brown top!" (missing "a").
+- No web-page questions (day / visual / general / joke) were asked on the robot in this run, so Llama answer quality and latency on the robot are **not tested** yet.
+- `gesture` is `null` in `results.jsonl` (the lab script never passes `--gesture`, as intended).
+- Results: `~/g2_lab_results/G2_results_20261218_155101.tar.gz` (pictures and names stay on the lab PC). The script stopped the program and the `g2dev` container (P9.1, P9.2).
+
+### 4.2–4.3
 Not run yet.
 
 ## Open issues
