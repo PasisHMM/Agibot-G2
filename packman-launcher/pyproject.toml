@@ -1,0 +1,16 @@
+[project]
+name = "packman-launcher"
+version = "0.1.0"
+description = "Small Tkinter launcher for the AGIBOT G2 Isaac Sim and physical robot demos"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+packman-launcher = "packman_launcher.app:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["packman_launcher"]
