@@ -3,6 +3,8 @@
 **For:** Claude Code on the lab PC (`sf@Precision-5860-Tower`), working with the team member in the lab.
 **Written:** 2026-12-18 on the laptop, from the lab commits up to `78c1c1f` (branch `feature/packman-dialogue`). Nothing in here has been run on the robot. The script in section 3 was tested only on synthetic data and the fake GDK in `tests/fake_gdk`; `capture-rs` and section 5 are untested.
 
+**Result 2026-12-18:** done on the lab PC, see `g2-shirt-color/docs/reports/2026-12-18-lab-camera-calibration.md`. The head camera is an Orbbec Gemini 335Lg (section 5 does not apply); GDK 4.2.5 reads its factory calibration (`Camera.get_camera_intrinsic`, `TF.get_tf_from_sensor`).
+
 **Goal:** know how far we can trust the camera's distance, geometry and color, and correct what is wrong. Measure first; change settings only if a measurement says so.
 
 ## 0. Read this first: the camera may not be an Intel RealSense
@@ -78,9 +80,9 @@ sed -n '/^# BEGIN camera_check.py/,/^# END camera_check.py/p' docs/LAB_REALSENSE
 docker cp /tmp/camera_check.py g2dev:/root/camera_check.py
 ```
 
-Define a shortcut in the terminal. `cc` runs the script inside `g2dev`; results go to `/root/calib`:
+Define a shortcut in the terminal. `cc` runs the script inside `g2dev`; results go to `/root/calib`. The empty `""` after `env.sh` matters: `env.sh` takes its first argument as the GDK folder, and without it the script's own arguments land there (`No module named 'agibot_gdk'`, found 2026-12-18):
 ```bash
-cc() { docker exec g2dev bash -c 'source ~/.cache/agibot/app/env.sh >/dev/null; export PYTHONPATH=/root/g2_code/Agibot-G2/g2-shirt-color:$PYTHONPATH; mkdir -p /root/calib; cd /root/calib; python3 -u /root/camera_check.py "$@"' _ "$@"; }
+cc() { docker exec g2dev bash -c 'source ~/.cache/agibot/app/env.sh "" >/dev/null; export PYTHONPATH=/root/g2_code/Agibot-G2/g2-shirt-color:$PYTHONPATH; mkdir -p /root/calib; cd /root/calib; python3 -u /root/camera_check.py "$@"' _ "$@"; }
 cc capture test --count 1
 ```
 Expected: `test_000 color (400, 640, 3) depth (400, 640)`. Write down both shapes. If Python reports `XML_SetHashSalt16Bytes`, add `export LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libexpat.so.1;` before `python3`.
