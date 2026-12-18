@@ -1,7 +1,7 @@
 # Lab test: `feature/packman-dialogue` (2026-12-18)
 
 Test sheet: `docs/LAB_TEST_2026-12-18_packman-dialogue.md`. Lab PC `Precision-5860-Tower`, run by Claude Code.
-Status: steps 1, 2, 3.1–3.5, 3.7 (evidence), 4.1, 4.2 done; 4.3 wave alone OK after GDK update; 4.3 connected: 2 of 3 greetings waved (1 refused, robot busy), cooldown skip not shown. 3.6 open.
+Status: steps 1, 2, 3.1–3.5, 3.7 (evidence), 4.1, 4.2 done; 4.3 wave alone OK after GDK update; 4.3 connected: 2 of 3 greetings waved (1 refused, robot busy), repeat within 15 s skipped ("previous wave still running"). 3.6 open.
 
 ## 1. Branch
 
@@ -174,7 +174,8 @@ Findings:
 
 - **The greeting -> wave hook works on the real G2**: 2 of 3 greetings waved, the app stayed responsive, and a second GDK process (`robot_play.py`) next to `g2_app.py`'s GDK session works.
 - First failure: the robot's motion planner was still busy with another plan (cause unknown; the earlier waves had finished at ~15:35). `lab_wave.sh` reported exit 1 and `g2_app` logged `wave failed`, nothing moved. Possible fix: retry a refused keyframe once after ~1 s in `robot_play.py` (not done).
-- **Cooldown skip not shown**: greetings were 53 s and 38 s apart (> 15 s). Still to test: greet again within 15 s of a START.
+- **Repeat greeting within 15 s (g2_app restarted, new tab):** 15:47:50 `hi, my name is person1` -> START (ok), 2.27 m, waved (keyframe 8 ok, error 0). 15:47:58 (+8 s) same greeting -> `skip (previous wave still running)`, no second wave. The repeat is blocked as required.
+- `skip (cooldown …)` itself cannot appear with this wave: the cooldown counts 15 s from START (`gesture.py:54`), but one wave takes ~25–30 s, and the "still running" check (`gesture.py:51`) comes first. So on the robot the busy check is the guard; the cooldown only matters for waves shorter than 15 s. Option: count the cooldown from the END of the wave (not changed).
 - The GDK writes `python3.10.log.INFO.*` into the working folder (`g2-gestures/` for the wave); that is where the refusal reason was found. g2_app only shows the last 3 output lines.
 - Too-close skip (< 1.5 m) not tested on the robot.
 
