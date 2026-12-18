@@ -139,7 +139,10 @@ Findings:
 - **Run attempt (E3 step 2, wave alone; team member's go, E-stop manned): the arm did not move.** `robot_play.py` read the start pose (`[-1.569, -1.575, 1.571, -1.571, 0.001, -0.001, -0.004]`), then `move_arm_joint` failed before any motion: `Failed to get configmc_impl_config.json: response timeout` / `MoveArmJoint request config failed` → keyframe 1 REJECTED, exit 1.
 - Read-only status: `control_mode = 255`, `mode = 0`, `error_code = 0`, no collision pairs. On 2026-12-16 (wave OK) it was `control_mode = 1` (joint position control).
 - With the team's OK, `set_control_mode(1)` was tried once: `ControlModeRequest failed` (empty reason); still 255. No motion.
-- Conclusion: the robot's motion-control service was not ready / not answering. Next: restart the robot (or its motion-control service), check `control_mode == 1`, then retry E3 step 2.
+- Conclusion: the robot's motion-control service was not ready / not answering.
+- After a robot restart by the team: link OK, `control_mode` still 255, arm at the same start pose. Retry of E3 step 2 (team's go, E-stop manned): **same failure** (`mc_impl_config.json: response timeout`, keyframe 1 rejected, no motion).
+- `mc_impl_config.json` is not stored in `g2dev`; the GDK fetches it from the robot on each move. Joint-state reads work, so the link is fine; only this robot-side config/motion service does not answer. This timeout never appeared on 2026-12-16 (the only rejection then was "Initial state validation failed", fixed by the tablet's pose reset).
+- Open: find out on the robot why the config request times out (motion-control service state, logs; read-only SSH by the team member) or ask AgiBot. 4.3 connected test not run.
 - Open risk: a second GDK process (`robot_play.py`) while `g2_app.py` holds a GDK session has not been tried. Plan E3 step 2 (wave alone) first, then step 3 (connected).
 
 ## Open issues
