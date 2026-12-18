@@ -206,10 +206,24 @@ p51)  # apt tools + protobuf + ping from the container
     echo "tools already installed (skipped)"
   fi
   ping -c 3 -W 2 "$ROBOT_IP" || exit 2 ;;
-p52)  # GDK from the robot
-  if [ -f "$ENV_SH" ]; then echo "GDK already installed (skipped)"; exit 0; fi
+p52)  # GDK from the robot; reinstall when the robot's GDK changed (robot software update)
+  # A robot update brings a new GDK server; an older GDK on this PC then times out on every arm move
+  # ("Failed to get configmc_impl_config.json: response timeout"; seen 2026-12-18, robot 4.2.5 vs PC 4.1.5).
+  # The installer has no version header, so its size is the fingerprint.
+  MARK=/root/.cache/agibot/.installer_size
+  remote=$(curl -fsSI -m 10 "http://$ROBOT_IP:8849/server_installer.tar.gz" | tr -d '\r' | awk 'tolower($1)=="content-length:" {print $2}')
+  if [ -f "$ENV_SH" ] && [ -n "$remote" ] && [ "$(cat "$MARK" 2>/dev/null)" = "$remote" ]; then
+    echo "GDK already installed and matches the robot (skipped)"; exit 0
+  fi
+  if [ -f "$ENV_SH" ]; then
+    echo "robot GDK differs from the installed one (or unknown): reinstalling; old copy kept in ~/.cache/agibot/app.prev"
+    grep -A1 "agibot_gdk" /root/.cache/agibot/app/.pkg_version 2>/dev/null | head -1
+    rm -rf /root/.cache/agibot/app.prev && cp -a /root/.cache/agibot/app /root/.cache/agibot/app.prev || exit 1
+  fi
   curl -fsSL "http://$ROBOT_IP:8849/install.sh" -o /tmp/gdk_install.sh || exit 1
   bash /tmp/gdk_install.sh || exit 1
+  [ -n "$remote" ] && echo "$remote" > "$MARK"
+  grep -A1 "agibot_gdk" /root/.cache/agibot/app/.pkg_version 2>/dev/null | head -1
   [ -f "$ENV_SH" ] ;;
 p53)
   load_gdk && python3 -c "import agibot_gdk; print('GDK OK')" ;;  # T01

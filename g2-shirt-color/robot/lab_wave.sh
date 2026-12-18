@@ -24,4 +24,20 @@ EXPAT=/usr/lib/x86_64-linux-gnu/libexpat.so.1
 if [ -f "$EXPAT" ]; then export LD_PRELOAD="$EXPAT${LD_PRELOAD:+:$LD_PRELOAD}"; fi
 
 cd "$GESTURES"
-exec python3 -u robot_play.py arm_wave
+OUT=$(mktemp)
+set +e
+python3 -u robot_play.py arm_wave 2>&1 | tee "$OUT"
+rc=${PIPESTATUS[0]}
+set -e
+if [ "$rc" != 0 ] && grep -q "mc_impl_config.json: response timeout" "$OUT"; then
+  cat >&2 <<'EOF'
+lab_wave: the robot did not answer the GDK's motion-config request; the arm did not move.
+  Usual cause: the robot's software was updated and the GDK on this PC is older (2026-12-18: robot 4.2.5, PC 4.1.5).
+  Fix: reinstall the GDK from the robot (the lab script's step P5.2 now does this when the robot's GDK changed):
+    curl -fsSL http://10.42.1.101:8849/install.sh | bash
+  Also check the robot's GDK mode: ~/.cache/agibot/app/bin/mode_switch prints "current mode"; it must not be idle
+  (switch with: mode_switch --mode base, only with the team member's OK).
+EOF
+fi
+rm -f "$OUT"
+exit "$rc"

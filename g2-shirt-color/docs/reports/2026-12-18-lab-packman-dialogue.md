@@ -1,7 +1,7 @@
 # Lab test: `feature/packman-dialogue` (2026-12-18)
 
 Test sheet: `docs/LAB_TEST_2026-12-18_packman-dialogue.md`. Lab PC `Precision-5860-Tower`, run by Claude Code.
-Status: steps 1, 2, 3.1–3.4, 3.7 (evidence), 4.1, 4.2 done; 4.3 prepared (robot/lab_wave.sh), not run. 3.5–3.6 open.
+Status: steps 1, 2, 3.1–3.5, 3.7 (evidence), 4.1, 4.2 done; 4.3 wave alone OK after GDK update; 4.3 connected not run. 3.6 open.
 
 ## 1. Branch
 
@@ -133,7 +133,7 @@ Findings:
 - Same Trump answer as in the sim (outdated).
 - A Backspace typed in the terminal reached the app as `\x7f` ("\x7fHow was your day?"); still routed correctly.
 
-### 4.3 Real wave: prepared, not run
+### 4.3 Real wave
 - Wave code: `g2-gestures/robot_play.py` + `gestures/robot/arm_wave.json` (run safely on the real G2 on 2026-12-16, right arm), cherry-picked onto this branch from local `main` (`2d40860` -> `8b010af`). Joint values unchanged.
 - `g2-shirt-color/robot/lab_wave.sh` (`6aab8e2`): plays `arm_wave` once via `robot_play.py` (contact collision detection on, planned `move_arm_joint` per keyframe, back to the start pose), with the libexpat `LD_PRELOAD`. Exit 0 = done.
 - Backend: **command** (separate process), not python: `robot_play.py` does its own `gdk_init()`/`gdk_release()`, which plan E2 forbids inside `g2_app.py`.
@@ -154,8 +154,14 @@ Findings:
 - Wednesday's session log: the wave ran while `g2_app.py` was connected (robot `mode=1`, `control_mode=1`). Tried the same today (g2_app dry-run running, robot `mode` 1): **same timeout**, no motion. Not the cause.
 - **Root cause found (read-only):** `move_arm_joint` first asks the robot service `/gdk/config_service` (looked up in the robot's etcd registry, port 2379). The registry shows our client (`10.42.1.50`) but **no robot process serving any `/gdk/*` service**. `~/.cache/agibot/app/bin/mode_switch` reports `current mode: idle`. GDK docs: `Config request timeout` = robot-side GDK service not ready; modes `base` (motion control), `develop`, `base-fastdds`, switched with `mode_switch --mode <m>`. The robot restarts today likely left it in `idle`.
 - Note: `mode_switch` without `--mode` only prints the current mode and exits (checked: robot services unchanged).
-- Untested idea: the tablet's Arm jog page may hold motion control; leave it (home screen) before the next try.
-- Open: find out on the robot why the config request times out (motion-control service state, logs; read-only SSH by the team member) or ask AgiBot. 4.3 connected test not run.
+- With the team's OK: `mode_switch --mode base` -> `switch to base mode success` (mode `base-gsa`). Still the same timeout.
+- **Real cause: robot software update.** Robot logs (served on `http://10.42.1.101:8849/`: `ota.INFO`, `robot_version.INFO`) show an OTA upgrade finished 2026-12-17 21:49 robot time (= 14:49 CET), after Wednesday's working wave. The robot now ships `agibot_gdk 4.2.5`; `g2dev` had `4.1.5` (installed 2026-12-07). The old client's config request is no longer answered.
+- **Fix:** in `g2dev`, backed up `~/.cache/agibot/app` to `app.bak_gdk415_20261218`, ran the robot's `install.sh` (port 8849) -> `agibot_gdk 4.2.5`; re-added the local `LD_PRELOAD` libexpat line that the old `env.sh` had. Zero-motion move (target = current pose) -> `0` (success).
+- **E3 step 2, wave alone (team's go, E-stop manned): OK.** From start `[-1.463, -1.184, -0.481, -0.163, 0.791, -0.1, -0.034]`: keyframes 1-8 ok, returned to start, collision pairs none, error 0, exit 0.
+- Code changes: `lab_g2/g2_demo.sh` P5.2 now reinstalls the GDK when the robot's `server_installer.tar.gz` size differs from the last install (marker `~/.cache/agibot/.installer_size`, old copy in `app.prev`); `robot/lab_wave.sh` prints the cause and fix when it sees this timeout. Tested without the robot (syntax, fake python3 ok/fail cases).
+- Earlier side-finding: the tablet's own motion plan failed (left thumb vs body) independent of this.
+- 4.3 connected test (greeting -> wave via `g2_app.py --gesture command`) not run yet.
+- Untested idea (now obsolete): the tablet's Arm jog page may hold motion control; leave it (home screen) before the next try.
 - Open risk: a second GDK process (`robot_play.py`) while `g2_app.py` holds a GDK session has not been tried. Plan E3 step 2 (wave alone) first, then step 3 (connected).
 
 ## Open issues
