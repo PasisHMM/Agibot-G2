@@ -75,8 +75,11 @@ Output `outputs/full_demo_20261218_144540`. Startup all OK (`LLM=off`, no `llm.l
 
 Camera was on the blue person (2.0 m) at those times. Evaluation: accuracy **1.0** on 2334 observations, unknown 0.0. Template fallback works; without Llama, questions without a name get no answer (by design).
 
-### 3.5–3.6
-Not run yet. Container `geniesim3` left running.
+### 3.5 `sim/lab_stop.sh`
+Run at 15:18. **It removes the container** (`geniesim docker5.1 down` -> "Removed"), it does not just stop it, although the sheet says "stop" and section 0 says not to delete or recreate `geniesim3`. Nothing important lost: image, volumes `geniesim3-isaacsim-kit-cache` / `geniesim3-ovrtx-cache` and the workspace (`/workspace` = host dir, incl. `.venv-sim`, `outputs/`) are outside the container; only things installed inside it (e.g. `/opt/pyspy`) are gone. `lab_start.sh` recreates it. Fix the sheet or `lab_stop.sh` (use `docker stop`).
+
+### 3.6
+Not run.
 
 ### 3.7 Robot disappearance (read-only evidence)
 - Every earlier full-demo `sim.log` that has the line shows `robot turns with the camera (physics payload unloaded: ['/genie'])` (e.g. `full_demo_20261214_130840/sim.log:470`). **The list contains `/genie`.**
@@ -143,6 +146,8 @@ Findings:
 - After a robot restart by the team: link OK, `control_mode` still 255, arm at the same start pose. Retry of E3 step 2 (team's go, E-stop manned): **same failure** (`mc_impl_config.json: response timeout`, keyframe 1 rejected, no motion).
 - `mc_impl_config.json` is not stored in `g2dev`; the GDK fetches it from the robot on each move. Joint-state reads work, so the link is fine; only this robot-side config/motion service does not answer. This timeout never appeared on 2026-12-16 (the only rejection then was "Initial state validation failed", fixed by the tablet's pose reset).
 - Third try (15:16, after the team reported the robot can move again): **same failure**, no motion; `control_mode` still 255 before the try.
+- Fourth try (15:17, team asked to try again): **same failure**, no motion.
+- PC side compared with 2026-12-16: same link (`enp0s31f6`, MTU 1500), same command. Only difference found: `geniesim3` was running (host network). Stopped it (sheet 3.5) to rule it out; wave not yet retried after that.
 - Open: find out on the robot why the config request times out (motion-control service state, logs; read-only SSH by the team member) or ask AgiBot. 4.3 connected test not run.
 - Open risk: a second GDK process (`robot_play.py`) while `g2_app.py` holds a GDK session has not been tried. Plan E3 step 2 (wave alone) first, then step 3 (connected).
 
