@@ -41,6 +41,9 @@ To remove it, run `bash install.sh --uninstall`. Settings stay in `~/.config/pac
 - **Launch**: runs the script in its folder. `.sh` files run with `bash` and `.py` files with `python3`; other files run directly. The script gets a pseudo-terminal, so scripts that use `docker exec -it` work. Output appears live.
 - **Stop**: sends Ctrl+C, the same as in a terminal, so the script's own cleanup runs. After 30 s it sends SIGTERM and then SIGKILL, but only to the process group the launcher started.
 - **Answer the script**: type what the script asks for (`y`, a name, `q`) and press Enter. An empty Enter works too. At the `sudo` password prompt the text is shown as `*` and is never written to the output.
+- **Open in browser** (row "Web page"): opens the demo's page in the browser: `http://localhost:8080` (simulation
+  dashboard) or `http://localhost:5001` (robot camera and greeting page). The page loads only while the demo runs.
+  The address can be changed and is saved.
 - **Copy**: copies the command shown in the preview.
 - **Open folder**: opens the repository folder in the file manager.
 
@@ -49,6 +52,6 @@ Closing the window while a script runs asks first, then stops the script before 
 ## Tests
 
 ```bash
-python3 -m unittest            # 72 tests; the GUI tests need a display
+python3 -m unittest            # 76 tests; the GUI tests need a display
 python3 tools/e2e_ubuntu.py    # end-to-end: window + pty + Ctrl+C cleanup + settings
 ```

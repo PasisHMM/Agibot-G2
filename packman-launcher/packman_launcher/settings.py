@@ -18,6 +18,7 @@ class Demo:
     folder: str = ""   # local clone of the demo's repository
     entry: str = ""    # script to launch, relative to folder
     args: str = ""     # extra command-line arguments, shell syntax
+    page_url: str = "" # web page the demo serves while it runs (opened with "Open in browser")
 
 
 REPO_URL = "https://github.com/PasisHMM/Agibot-G2.git"
@@ -32,8 +33,10 @@ def repo_folder() -> str:
 def _default_demos() -> dict[str, Demo]:
     folder = repo_folder()
     return {
-        "isaac_sim": Demo("isaac_sim", REPO_URL, folder, "g2-shirt-color/sim/demo_full.sh", "--scene basic"),
-        "robot": Demo("robot", REPO_URL, folder, "g2-shirt-color/lab_g2/g2_demo.sh"),
+        "isaac_sim": Demo("isaac_sim", REPO_URL, folder, "g2-shirt-color/sim/demo_full.sh", "--scene basic",
+                          "http://localhost:8080"),     # dashboard of demo_full.sh
+        "robot": Demo("robot", REPO_URL, folder, "g2-shirt-color/lab_g2/g2_demo.sh", "",
+                      "http://localhost:5001"),         # live camera + greeting page of g2_app.py
     }
 
 
@@ -71,7 +74,9 @@ def _parse(raw: object) -> Settings:
         if isinstance(record, dict):
             values = {n: record[n] for n in _TEXT_FIELDS if isinstance(record.get(n), str)}
             if any(v.strip() for v in values.values()):   # a tab that was never filled in keeps the defaults
-                settings = settings.with_demo(replace(Demo(key), **values))
+                # page_url is newer than the other fields: a file without it keeps the default page
+                base = replace(Demo(key), page_url=settings.demos[key].page_url)
+                settings = settings.with_demo(replace(base, **values))
     return settings
 
 

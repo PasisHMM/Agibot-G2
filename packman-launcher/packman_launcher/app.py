@@ -10,6 +10,7 @@ import subprocess
 import sys
 import threading
 import tkinter as tk
+import webbrowser
 from dataclasses import replace
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
@@ -29,13 +30,23 @@ CONFIRM = {
 }
 
 
+def page_problem(url: str) -> str | None:
+    """None if url can be opened in the browser, else why not."""
+    if not url:
+        return "No web page set for this tab."
+    if not re.match(r"^https?://[^\s/]+", url):
+        return f"Not a web address: {url!r} (it must start with http:// or https://)."
+    return None
+
+
 class DemoPanel(ttk.Frame):
     def __init__(self, master, app: "LauncherApp", demo: Demo):
         super().__init__(master, padding=8)
         self.app, self.key = app, demo.key
         self.events: queue.Queue = queue.Queue()
         self.runner = ProcessRunner(self.events)
-        self.vars = {name: tk.StringVar(value=getattr(demo, name)) for name in ("repo_url", "folder", "entry", "args")}
+        self.vars = {name: tk.StringVar(value=getattr(demo, name))
+                     for name in ("repo_url", "folder", "entry", "args", "page_url")}
         self.preview = tk.StringVar()
         self.repo_state = tk.StringVar(value="-")
         self.status = tk.StringVar(value="idle")
@@ -70,11 +81,12 @@ class DemoPanel(ttk.Frame):
         run.columnconfigure(1, weight=1)
         self._row(run, 0, "Launch script", self.vars["entry"], ("Browse...", self.browse_script))
         self._row(run, 1, "Arguments", self.vars["args"])
-        ttk.Label(run, text="Command").grid(row=2, column=0, sticky="w")
-        ttk.Entry(run, textvariable=self.preview, state="readonly").grid(row=2, column=1, sticky="ew", padx=4)
-        ttk.Button(run, text="Copy", command=self.copy_command).grid(row=2, column=2)
+        self._row(run, 2, "Web page", self.vars["page_url"], ("Open in browser", self.open_page))
+        ttk.Label(run, text="Command").grid(row=3, column=0, sticky="w")
+        ttk.Entry(run, textvariable=self.preview, state="readonly").grid(row=3, column=1, sticky="ew", padx=4)
+        ttk.Button(run, text="Copy", command=self.copy_command).grid(row=3, column=2)
         bar = ttk.Frame(run)
-        bar.grid(row=3, column=0, columnspan=3, sticky="w", pady=(4, 0))
+        bar.grid(row=4, column=0, columnspan=3, sticky="w", pady=(4, 0))
         self.launch_btn = ttk.Button(bar, text="Launch", command=self.launch)
         self.stop_btn = ttk.Button(bar, text="Stop", command=self.stop, state="disabled")
         for b in (ttk.Button(bar, text="Check", command=self.check), self.launch_btn, self.stop_btn,
@@ -274,6 +286,16 @@ class DemoPanel(ttk.Frame):
         """An empty answer is valid: many prompts only wait for Enter."""
         if self.runner.send_line(self.answer.get()):
             self.answer.set("")
+
+    def open_page(self):
+        url = self.vars["page_url"].get().strip()
+        problem = page_problem(url)
+        if problem:
+            messagebox.showwarning("Open in browser", problem, parent=self)
+            return
+        if self.status.get() != "running":
+            self.write(f"[launcher] {url} works only while the demo runs; press Launch first if it does not load.\n")
+        webbrowser.open(url, new=2)
 
     def open_folder(self):
         folder = self.vars["folder"].get()

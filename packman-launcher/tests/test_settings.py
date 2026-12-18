@@ -30,7 +30,19 @@ class SettingsTest(unittest.TestCase):
         self.path.write_text(json.dumps({"demos": {"isaac_sim": empty, "robot": {**empty, "entry": "mine.sh"}}}))
         settings, _ = load_settings(self.path)
         self.assertEqual(settings.demos["isaac_sim"], Settings.default().demos["isaac_sim"])
-        self.assertEqual(settings.demos["robot"], Demo("robot", entry="mine.sh"))
+        # page_url was not in older files: it keeps its default
+        self.assertEqual(settings.demos["robot"], Demo("robot", entry="mine.sh", page_url="http://localhost:5001"))
+
+    def test_each_tab_has_its_web_page(self):
+        settings, _ = load_settings(self.path)
+        self.assertEqual(settings.demos["isaac_sim"].page_url, "http://localhost:8080")
+        self.assertEqual(settings.demos["robot"].page_url, "http://localhost:5001")
+
+    def test_a_changed_web_page_is_saved(self):
+        s = Settings.default()
+        s = s.with_demo(Demo(**{**s.demos["robot"].__dict__, "page_url": "http://localhost:5002"}))
+        save_settings(s, self.path)
+        self.assertEqual(load_settings(self.path)[0].demos["robot"].page_url, "http://localhost:5002")
 
     def test_saved_values_come_back_after_restart(self):
         settings, _ = load_settings(self.path)
@@ -63,7 +75,7 @@ class SettingsTest(unittest.TestCase):
                              encoding="utf-8")
         settings, problem = load_settings(self.path)
         self.assertIsNone(problem)
-        self.assertEqual(settings.demos["robot"], Demo("robot", entry="a.sh"))
+        self.assertEqual(settings.demos["robot"], Demo("robot", entry="a.sh", page_url="http://localhost:5001"))
         self.assertNotIn("other", settings.demos)
 
     def test_environment_variable_overrides_the_location(self):
