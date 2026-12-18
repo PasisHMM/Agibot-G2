@@ -45,3 +45,9 @@ def test_session_camera_voice(tmp_path, monkeypatch):
         assert v.poll() is None  # same text is not repeated
         v.say("hello")
         assert v.it.spoken == ["hello"]
+
+
+def test_camera_intrinsics_from_robot():
+    with G2Session() as s:
+        k = s.open_camera(warmup_s=0).intrinsics()
+    assert round(k["fx"], 1) == 306.4 and round(k["cx"], 1) == 322.0 and k["width"] == 640 and len(k["distortion"]) == 5

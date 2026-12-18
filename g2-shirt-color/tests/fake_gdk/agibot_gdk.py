@@ -54,6 +54,12 @@ def _frame():
     return cv2.resize(cv2.imread(p), (640, 400))
 
 
+class CameraIntrinsic:
+    def __init__(self, intrinsic, distortion):
+        self.intrinsic, self.distortion = intrinsic, distortion
+        self.high_intrinsic, self.high_distortion = [2 * v for v in intrinsic], distortion
+
+
 class Camera:
     def __init__(self):
         self._jpg = cv2.imencode(".jpg", _frame())[1].tobytes()
@@ -66,6 +72,14 @@ class Camera:
 
     def get_image_fps(self, cam_type):
         return 30.0
+
+    def get_image_shape(self, cam_type):
+        return (640, 400)
+
+    def get_camera_intrinsic(self, cam_type):
+        # values of the lab G2 head color camera (GDK 4.2.5, 2026-12-18)
+        return CameraIntrinsic([306.3675, 306.4284, 322.0013, 198.7110],
+                               [-0.02926, 0.03153, -0.00018, 0.00005, -0.01076, 0.0, 0.0, 0.0])
 
     def get_image_shape(self, cam_type):
         return (640, 400)

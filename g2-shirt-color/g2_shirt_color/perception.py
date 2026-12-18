@@ -6,7 +6,8 @@ Conventions (also in docs/ISAAC_SIM_LLAMA_LAB_TUTORIAL.md, "Perception schema"):
   * timestamp: UNIX time [s] when the frame was analyzed; frame_stamp: sensor header stamp [s] (sim time in
     Isaac Sim, may differ from wall clock) or null.
   * bounding_box: [x1, y1, x2, y2] image pixels, origin top-left, x right, y down.
-  * bearing_deg: horizontal angle from the optical axis from the pinhole model (fx); + = right in the image.
+  * bearing_deg: horizontal angle from the optical axis from the pinhole model (fx, cx); + = right in the image.
+    fx / cx are given for perception.calib_width (640) and scaled to the actual image width.
   * relative_position: "left" | "center" | "right" in the image (not in the world).
   * distance_m: median depth on the torso from a depth sensor; null if no valid depth. Never estimated
     from box size and never taken from simulation ground truth.
@@ -31,11 +32,13 @@ def relative_position(box, width: int, center_band: float = 0.2) -> str:
     return "left" if off < 0 else "right"
 
 
-def bearing_deg(box, width: int, fx: float | None) -> float | None:
+def bearing_deg(box, width: int, fx: float | None, cx: float | None = None) -> float | None:
+    """Pinhole bearing of the box center. cx = principal point [px]; None = image center."""
     if not fx:
         return None
-    cx = (box[0] + box[2]) / 2.0
-    return round(math.degrees(math.atan2(cx - width / 2.0, fx)), 1)
+    u = (box[0] + box[2]) / 2.0
+    c = width / 2.0 if cx is None else cx
+    return round(math.degrees(math.atan2(u - c, fx)), 1)
 
 
 def arm_pose(kpts, kpt_conf: float = 0.5) -> str:
@@ -70,9 +73,13 @@ def build_perception(result: dict, source: str, cfg: dict | None = None, timesta
                      frame_stamp: float | None = None, frame_id: str = "", fps: float | None = None) -> dict:
     """Pipeline result (ShirtColorYOLO / compact) -> perception schema 1.0 dict."""
     pc = (cfg or {}).get("perception", {})
-    fx = pc.get("fx", 304.3)
     band = pc.get("center_band", 0.2)
     w, h = result.get("image_size", [640, 400])
+    s = w / float(pc.get("calib_width") or 640)          # intrinsics are given for calib_width
+    fx = pc.get("fx", 306.4)
+    fx = fx * s if fx else None
+    cx = pc.get("cx")
+    cx = cx * s if cx is not None else None
     target = result.get("target")
     kc = (cfg or {}).get("detection", {}).get("kpt_conf", 0.5)
     people = []
@@ -93,7 +100,7 @@ def build_perception(result: dict, source: str, cfg: dict | None = None, timesta
             "distance_m": p.get("distance_m"),
             "distance_source": "depth" if p.get("distance_m") is not None else None,
             "relative_position": relative_position(p["box"], w, band),
-            "bearing_deg": bearing_deg(p["box"], w, fx),
+            "bearing_deg": bearing_deg(p["box"], w, fx, cx),
             "bounding_box": [round(float(v), 1) for v in p["box"]],
             "facing_camera": bool(p.get("facing")),
             "arm_pose": arm_pose(p.get("kpts"), kc),

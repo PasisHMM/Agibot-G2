@@ -101,6 +101,16 @@ class App:
             from g2_adapter import G2Session
             self.session = G2Session()
             self.source = self.session.open_camera(depth=not args.no_depth)
+            if not args.no_robot_intrinsics:
+                k = self.source.intrinsics()
+                pc = self.cfg.setdefault("perception", {})
+                if k:
+                    old = (pc.get("fx"), pc.get("cx"))
+                    pc.update(fx=round(k["fx"], 2), cx=round(k["cx"], 2), calib_width=k["width"])
+                    print(f"[camera] intrinsics from the robot: fx={k['fx']:.2f} cx={k['cx']:.2f} "
+                          f"(width {k['width']}); config had fx={old[0]} cx={old[1]}")
+                else:
+                    print(f"[camera] robot intrinsics not available, using config fx={pc.get('fx')} cx={pc.get('cx')}")
             if args.tts == "gdk" or args.asr == "gdk":
                 self.voice = self.session.open_voice(volume=args.volume, listen=args.asr == "gdk")
         elif Path(args.source).is_dir():
@@ -316,6 +326,8 @@ def main():
     ap.add_argument("--cooldown", type=float, default=3.0, help="seconds between triggers")
     ap.add_argument("--port", type=int, default=5001, help="browser page port (0 = off)")
     ap.add_argument("--config")
+    ap.add_argument("--no-robot-intrinsics", action="store_true",
+                    help="use perception.fx/cx from the config instead of the robot's camera calibration")
     ap.add_argument("--imgsz", type=int)
     ap.add_argument("--model")
     ap.add_argument("--save-dir", default="outputs/app")

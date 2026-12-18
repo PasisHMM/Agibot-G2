@@ -79,7 +79,12 @@ def decode_color(img) -> np.ndarray | None:
 
 
 def decode_depth_m(img) -> np.ndarray:
-    """GDK depth Image (uint16 mm, as in the grasp demo) -> float32 meters."""
+    """GDK depth Image (uint16 mm, as in the grasp demo) -> float32 meters.
+
+    The head depth arrives already registered to the color picture (lab 2026-12-18: depth and color outlines
+    0 px apart; scale within 0.4 % up to 2.5 m on the floor), so it is used pixel for pixel with color and
+    no scale correction. docs/reports/2026-12-18-lab-camera-calibration.md
+    """
     d = np.frombuffer(bytes(img.data), np.uint16).reshape(int(img.height), int(img.width))
     return d.astype(np.float32) * 0.001
 
@@ -107,6 +112,33 @@ class G2Camera:
             except (RuntimeError, ValueError):
                 depth = None
         return bgr, depth, int(getattr(img, "timestamp_ns", 0))
+
+    def intrinsics(self) -> dict | None:
+        """Head color camera calibration from the robot: {fx, fy, cx, cy, width, distortion}, or None.
+
+        GDK 4.2.5+ Camera.get_camera_intrinsic(kHeadColor): intrinsic = [fx, fy, cx, cy] for the 640x400
+        stream. Read-only; older GDKs without it return None.
+        """
+        fn = getattr(self.cam, "get_camera_intrinsic", None)
+        if fn is None:
+            return None
+        try:
+            k = fn(self.gdk.CameraType.kHeadColor)
+            fx, fy, cx, cy = (float(v) for v in list(k.intrinsic)[:4])
+            w = 640
+            try:
+                shape = self.cam.get_image_shape(self.gdk.CameraType.kHeadColor)
+                w = int(shape[0])
+            except Exception:
+                pass
+        except Exception as e:
+            print(f"[g2] camera intrinsics not available: {e!r}")
+            return None
+        if not (100 < fx < 2000 and 0 < cx < 2 * w):
+            print(f"[g2] camera intrinsics implausible, ignored: fx={fx} cx={cx}")
+            return None
+        return {"fx": fx, "fy": fy, "cx": cx, "cy": cy, "width": w,
+                "distortion": [float(v) for v in list(getattr(k, "distortion", []))[:5]]}
 
     def close(self) -> None:
         self.cam.close_camera()

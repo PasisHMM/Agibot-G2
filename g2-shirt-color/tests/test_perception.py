@@ -52,3 +52,14 @@ def test_stale_and_memory():
     assert m.summary(now=1010.0, exclude_track_ids=[4])["previously_observed"] == []
     m.update(dict(p, timestamp=2000.0, visible_people=[]))
     assert m.summary(now=2000.0)["previously_observed"] == []               # forgotten after history_s
+
+
+def test_bearing_uses_principal_point_and_scales_with_width():
+    # a box centered on the principal point is straight ahead, not on the image center
+    assert bearing_deg([312, 0, 332, 10], 640, 306.4, 322.0) == 0.0
+    assert bearing_deg([312, 0, 332, 10], 640, 306.4) > 0
+    cfg = {"perception": {"fx": 306.4, "cx": 322.0, "calib_width": 640}}
+    r = {"image_size": [1280, 800], "target": 1,
+         "persons": [{"person": 1, "box": [624, 0, 664, 100], "status": "ok", "upper_color": "red"}]}
+    p = build_perception(r, "test", cfg)
+    assert p["visible_people"][0]["bearing_deg"] == 0.0     # 644 = 2 x 322 at double width

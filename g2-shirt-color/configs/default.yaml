@@ -101,7 +101,12 @@ annotate:                        # overlay elements (keep readable at 640x400)
   font_scale: 0.45
 
 perception:                      # structured output for the LLM (g2_shirt_color/perception.py)
-  fx: 304.3                      # G2 head RGB focal length [px] -> bearing_deg; null = no bearing
+  fx: 306.4                      # G2 head RGB focal length [px] -> bearing_deg; null = no bearing
+  cx: 322.0                      # principal point x [px]; null = image center
+  calib_width: 640               # fx / cx above are for this image width (scaled for others)
+                                 # Values: our G2 head camera (Orbbec Gemini 335Lg), factory calibration read
+                                 # with GDK Camera.get_camera_intrinsic on 2026-12-18. On the robot g2_app.py
+                                 # reads them at start and uses the robot's values instead (--no-robot-intrinsics).
   center_band: 0.2               # |x_center - W/2| < band * W -> "center", else left / right
   stale_after_s: 3.0             # older observations are "stale", never described as current
   history_s: 600                 # previously observed people are remembered this long
