@@ -136,6 +136,10 @@ Findings:
 - Backend: **command** (separate process), not python: `robot_play.py` does its own `gdk_init()`/`gdk_release()`, which plan E2 forbids inside `g2_app.py`.
 - Tested without the robot: `bash -n`; run with a fake `python3` (paths, args, `LD_PRELOAD` right, exit 0); through `CommandBackend("bash robot/lab_wave.sh").wave()`; `poses()` gives the 8 verified keyframes; g2-gestures tests 44 passed.
 - `g2dev` clone (`/root/g2_code/Agibot-G2`) fast-forwarded to `6aab8e2` from a local git bundle (nothing pushed).
+- **Run attempt (E3 step 2, wave alone; team member's go, E-stop manned): the arm did not move.** `robot_play.py` read the start pose (`[-1.569, -1.575, 1.571, -1.571, 0.001, -0.001, -0.004]`), then `move_arm_joint` failed before any motion: `Failed to get configmc_impl_config.json: response timeout` / `MoveArmJoint request config failed` → keyframe 1 REJECTED, exit 1.
+- Read-only status: `control_mode = 255`, `mode = 0`, `error_code = 0`, no collision pairs. On 2026-12-16 (wave OK) it was `control_mode = 1` (joint position control).
+- With the team's OK, `set_control_mode(1)` was tried once: `ControlModeRequest failed` (empty reason); still 255. No motion.
+- Conclusion: the robot's motion-control service was not ready / not answering. Next: restart the robot (or its motion-control service), check `control_mode == 1`, then retry E3 step 2.
 - Open risk: a second GDK process (`robot_play.py`) while `g2_app.py` holds a GDK session has not been tried. Plan E3 step 2 (wave alone) first, then step 3 (connected).
 
 ## Open issues
