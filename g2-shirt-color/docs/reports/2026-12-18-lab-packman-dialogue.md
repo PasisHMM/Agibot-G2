@@ -1,7 +1,7 @@
 # Lab test: `feature/packman-dialogue` (2026-12-18)
 
 Test sheet: `docs/LAB_TEST_2026-12-18_packman-dialogue.md`. Lab PC `Precision-5860-Tower`, run by Claude Code.
-Status: steps 1, 2, 3.1–3.4, 3.7 (evidence), 4.1 done. 3.5–3.6, 4.2–4.3 still open.
+Status: steps 1, 2, 3.1–3.4, 3.7 (evidence), 4.1, 4.2 done. 3.5–3.6 open; 4.3 blocked (no lab wave code on the branch).
 
 ## 1. Branch
 
@@ -111,8 +111,27 @@ Findings:
 - `gesture` is `null` in `results.jsonl` (the lab script never passes `--gesture`, as intended).
 - Results: `~/g2_lab_results/G2_results_20261218_155101.tar.gz` (pictures and names stay on the lab PC). The script stopped the program and the `g2dev` container (P9.1, P9.2).
 
-### 4.2–4.3
-Not run yet.
+### 4.2 Wave dry run on the robot (no motion)
+`g2dev` on `feature/packman-dialogue` at `b94cd10`; `g2_app.py --source g2 --tts print --asr none --dialogue llama --save-raw --gesture dry-run` (no `LD_PRELOAD` needed). Startup: `backend=dry-run min_distance=1.5 m cooldown=15.0 s`, Llama loaded. Typed in the terminal; names replaced.
+
+| Said | ROBOT | intent (source, ms) | gesture |
+|---|---|---|---|
+| hi, my name is person1 | … Please step a little closer so I can see you. | intro (rules, 0.6) | skip (no target person) |
+| hi my nyme is person2 (typo) | … You have nice gray long-sleeved top! | intro (**llm**, 525) | START (ok), 1.85 m |
+| hi, my name is person2 (+76 s) | … I like your gray long-sleeved top! | intro (rules, 0.1) | START (ok), 1.90 m |
+| How was your day? | It was nice, person2, I just stood here and spoke to other visitors. | day (rules, 0.1) | – |
+| What color is my shirt? | Your shirt is gray, person2. | visual (rules, 1675) | – |
+| Who is Donald Trump? | Donald Trump is the 45th President …, serving from 2017 to 2021. | general (llm, 1639) | – |
+| Tell me a joke. | Why don't scientists trust atoms? Because they make up everything, person2! | general (llm, 992) | – |
+
+- The gate works for "no person" and "≥ 1.5 m → START". The dry run printed "the robot would wave now"; **the robot did not move (as designed)**. The team noticed that and asked why: a real wave is 4.3.
+- Not tested: cooldown (second greeting came 76 s later, > 15 s) and "person too close" (< 1.5 m).
+- Router: the typo "nyme" was missed by the rules but caught by Llama routing (525 ms). Llama answers on the robot: 1.0–1.7 s.
+- Same Trump answer as in the sim (outdated).
+- A Backspace typed in the terminal reached the app as `\x7f` ("\x7fHow was your day?"); still routed correctly.
+
+### 4.3 Real wave
+Blocked: no `robot/lab_wave.py` / `robot/lab_wave.sh` on this branch. The wave verified on the real G2 on 2026-12-16 is in `g2-gestures/robot_play.py` (local `main` commit `2d40860`, not pushed, not on this branch). Next: connect it (lab plan Part E, E1–E2), then run 4.3 with the team member's go and a person at the emergency stop.
 
 ## Open issues
 - `test_g2_app_dialogue.py` depends on laptop-only `outputs/samples`.
