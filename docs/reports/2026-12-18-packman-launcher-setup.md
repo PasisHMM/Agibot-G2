@@ -7,17 +7,17 @@
 | Isaac Sim demo | `g2-shirt-color/sim/demo_full.sh --scene basic` |
 | Physical AGIBOT G2 | `g2-shirt-color/lab_g2/g2_demo.sh`, after a safety confirmation |
 
-## Start it on the lab PC
+## Set it up on the lab PC
 
-`main` on the lab PC must first be updated once, as described in `2026-12-18-merge-packman-dialogue-to-main.md`. Then:
+One command in a normal terminal:
 
 ```bash
-cd ~/Agibot-G2 && git switch main && git pull --ff-only
-sudo apt install python3-tk
-bash packman-launcher/install.sh
+bash <(curl -fsSL https://raw.githubusercontent.com/PasisHMM/Agibot-G2/main/packman-launcher/lab_setup.sh)
 ```
 
-Open **Packman Launcher** from the app menu. If uncommitted files block `git switch`, stop and look at them first.
+`packman-launcher/lab_setup.sh` also solves the one-time problem from the merge report: the lab PC's own `main` has a copy of the wave commit, so a plain `git pull` fails. The script saves the old `main` as `main-backup-<time>` and moves to the current one. It stops without changing your files if `main` has a commit that GitHub does not know, or if an uncommitted change is in a file that the update touches.
+
+Tested on Ubuntu (WSL) with copies of the repository in five states: the lab PC's reported state, the same with `main` checked out, an unknown local commit, a conflicting uncommitted change, and no clone at all. All behaved as described. It has not been run on the lab PC itself. The first steps are in `packman-launcher/README.md`.
 
 ## What changed in the launcher
 

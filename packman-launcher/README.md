@@ -11,14 +11,24 @@ The folder is the clone that contains this launcher. You can change every field;
 
 It needs only `python3` and `python3-tk`, plus `git` for Download/Update. It does not need Isaac Sim, ROS 2, GDK, YOLO or Ollama.
 
-## Install and start (Ubuntu)
+## Set up on the lab PC
+
+Close any running demo, open a normal terminal (Ctrl+Alt+T) and paste:
 
 ```bash
-sudo apt install python3 python3-tk git      # usually already there
-cd ~/Agibot-G2/packman-launcher
-bash install.sh                              # adds "Packman Launcher" to the app menu and desktop
-./packman-launcher.sh                        # or start it from the menu
+bash <(curl -fsSL https://raw.githubusercontent.com/PasisHMM/Agibot-G2/main/packman-launcher/lab_setup.sh)
 ```
+
+It updates `~/Agibot-G2` to the current `main`, installs `python3-tk` if needed (asks for the PC password), and adds **Packman Launcher** to the app menu and desktop. At the end it lists whether Docker, Genie Sim and Llama are there. It starts no demo, and your uncommitted changes are kept. If it prints `STOPPED`, do what the line says and run it again.
+
+If the code is already up to date, `bash install.sh` in this folder only adds the menu entry, and `./packman-launcher.sh` starts the window.
+
+## First start
+
+1. Open **Packman Launcher**. Both tabs show `main @ ...` as the branch.
+2. Press **Check** in both tabs. Every line should say `OK`.
+3. **Simulation:** press **Launch**. Isaac Sim and the dashboard (`http://localhost:8080`) open. Press **Stop** to end it.
+4. **Robot:** switch the robot on, keep one person at the emergency stop and put the cable in the Debug port. Press **Launch**, confirm, then type the answers in the field at the bottom: the PC password, `y` for the safety check, Enter for "done", names, and `q` to finish.
 
 To remove it, run `bash install.sh --uninstall`. Settings stay in `~/.config/packman-launcher/settings.json`; set `PACKMAN_LAUNCHER_CONFIG` to use a different settings file.
 
