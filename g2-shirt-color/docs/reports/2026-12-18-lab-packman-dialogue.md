@@ -1,7 +1,7 @@
 # Lab test: `feature/packman-dialogue` (2026-12-18)
 
 Test sheet: `docs/LAB_TEST_2026-12-18_packman-dialogue.md`. Lab PC `Precision-5860-Tower`, run by Claude Code.
-Status: steps 1, 2, 3.1–3.5, 3.7 (evidence), 4.1, 4.2 done; 4.3 wave alone OK after GDK update; 4.3 connected not run. 3.6 open.
+Status: steps 1, 2, 3.1–3.5, 3.7 (evidence), 4.1, 4.2 done; 4.3 wave alone OK after GDK update; 4.3 connected: 2 of 3 greetings waved (1 refused, robot busy), cooldown skip not shown. 3.6 open.
 
 ## 1. Branch
 
@@ -160,9 +160,23 @@ Findings:
 - **E3 step 2, wave alone (team's go, E-stop manned): OK.** From start `[-1.463, -1.184, -0.481, -0.163, 0.791, -0.1, -0.034]`: keyframes 1-8 ok, returned to start, collision pairs none, error 0, exit 0.
 - Code changes: `lab_g2/g2_demo.sh` P5.2 now reinstalls the GDK when the robot's `server_installer.tar.gz` size differs from the last install (marker `~/.cache/agibot/.installer_size`, old copy in `app.prev`); `robot/lab_wave.sh` prints the cause and fix when it sees this timeout. Tested without the robot (syntax, fake python3 ok/fail cases).
 - Earlier side-finding: the tablet's own motion plan failed (left thumb vs body) independent of this.
-- 4.3 connected test (greeting -> wave via `g2_app.py --gesture command`) not run yet.
-- Untested idea (now obsolete): the tablet's Arm jog page may hold motion control; leave it (home screen) before the next try.
-- Open risk: a second GDK process (`robot_play.py`) while `g2_app.py` holds a GDK session has not been tried. Plan E3 step 2 (wave alone) first, then step 3 (connected).
+
+**E3 step 3, connected test (team's go, E-stop manned).** `g2dev` at `5e925bb`:
+`python3 g2_app.py --source g2 --tts print --asr none --dialogue llama --gesture command --gesture-cmd "bash robot/lab_wave.sh" --gesture-confirm-estop`
+-> `backend=command min_distance=1.5 m cooldown=15.0 s ** MOVES THE ROBOT **`. Greetings typed in the terminal:
+
+| Time | Said | ROBOT | gesture | Result |
+|---|---|---|---|---|
+| 15:43:22 | hi, i am person1 | … You have nice gray long-sleeved top! | START (ok), 1.56 m | **wave failed, no motion**: both arm requests (keyframe 1, return) refused by the robot: `JointControlRequest failed, reason: Motion plan request service is already processing, skipping` |
+| 15:44:15 | hi, my name is person1 | … I like your gray long-sleeved top! | START (ok), 1.61 m | **waved**: keyframe 8 ok, returned to start, collision pairs none, error 0 |
+| 15:44:20 | ok | What brings you to the lab today, person1? | – | the app kept answering while the wave ran |
+| 15:44:53 | hi, my name person7 (no "is") | Hello, person7, … Your black top suits you well! | START (ok), 2.12 m | **waved**: same, error 0 |
+
+- **The greeting -> wave hook works on the real G2**: 2 of 3 greetings waved, the app stayed responsive, and a second GDK process (`robot_play.py`) next to `g2_app.py`'s GDK session works.
+- First failure: the robot's motion planner was still busy with another plan (cause unknown; the earlier waves had finished at ~15:35). `lab_wave.sh` reported exit 1 and `g2_app` logged `wave failed`, nothing moved. Possible fix: retry a refused keyframe once after ~1 s in `robot_play.py` (not done).
+- **Cooldown skip not shown**: greetings were 53 s and 38 s apart (> 15 s). Still to test: greet again within 15 s of a START.
+- The GDK writes `python3.10.log.INFO.*` into the working folder (`g2-gestures/` for the wave); that is where the refusal reason was found. g2_app only shows the last 3 output lines.
+- Too-close skip (< 1.5 m) not tested on the robot.
 
 ## Open issues
 - `test_g2_app_dialogue.py` depends on laptop-only `outputs/samples`.
