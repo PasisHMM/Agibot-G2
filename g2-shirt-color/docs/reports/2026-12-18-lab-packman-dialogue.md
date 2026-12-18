@@ -1,7 +1,7 @@
 # Lab test: `feature/packman-dialogue` (2026-12-18)
 
 Test sheet: `docs/LAB_TEST_2026-12-18_packman-dialogue.md`. Lab PC `Precision-5860-Tower`, run by Claude Code.
-Status: steps 1, 2, 3.1–3.4, 3.7 (evidence), 4.1, 4.2 done. 3.5–3.6 open; 4.3 blocked (no lab wave code on the branch).
+Status: steps 1, 2, 3.1–3.4, 3.7 (evidence), 4.1, 4.2 done; 4.3 prepared (robot/lab_wave.sh), not run. 3.5–3.6 open.
 
 ## 1. Branch
 
@@ -130,8 +130,13 @@ Findings:
 - Same Trump answer as in the sim (outdated).
 - A Backspace typed in the terminal reached the app as `\x7f` ("\x7fHow was your day?"); still routed correctly.
 
-### 4.3 Real wave
-Blocked: no `robot/lab_wave.py` / `robot/lab_wave.sh` on this branch. The wave verified on the real G2 on 2026-12-16 is in `g2-gestures/robot_play.py` (local `main` commit `2d40860`, not pushed, not on this branch). Next: connect it (lab plan Part E, E1–E2), then run 4.3 with the team member's go and a person at the emergency stop.
+### 4.3 Real wave: prepared, not run
+- Wave code: `g2-gestures/robot_play.py` + `gestures/robot/arm_wave.json` (run safely on the real G2 on 2026-12-16, right arm), cherry-picked onto this branch from local `main` (`2d40860` -> `8b010af`). Joint values unchanged.
+- `g2-shirt-color/robot/lab_wave.sh` (`6aab8e2`): plays `arm_wave` once via `robot_play.py` (contact collision detection on, planned `move_arm_joint` per keyframe, back to the start pose), with the libexpat `LD_PRELOAD`. Exit 0 = done.
+- Backend: **command** (separate process), not python: `robot_play.py` does its own `gdk_init()`/`gdk_release()`, which plan E2 forbids inside `g2_app.py`.
+- Tested without the robot: `bash -n`; run with a fake `python3` (paths, args, `LD_PRELOAD` right, exit 0); through `CommandBackend("bash robot/lab_wave.sh").wave()`; `poses()` gives the 8 verified keyframes; g2-gestures tests 44 passed.
+- `g2dev` clone (`/root/g2_code/Agibot-G2`) fast-forwarded to `6aab8e2` from a local git bundle (nothing pushed).
+- Open risk: a second GDK process (`robot_play.py`) while `g2_app.py` holds a GDK session has not been tried. Plan E3 step 2 (wave alone) first, then step 3 (connected).
 
 ## Open issues
 - `test_g2_app_dialogue.py` depends on laptop-only `outputs/samples`.
