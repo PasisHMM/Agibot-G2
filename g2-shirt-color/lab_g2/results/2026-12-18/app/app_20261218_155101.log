@@ -1,0 +1,18 @@
+updated LD_LIBRARY_PATH: :/root/.cache/agibot/app/lib:/root/.cache/agibot/app/lib/engines-3:/root/.cache/agibot/app/lib/ossl-modules:/root/.cache/agibot/app/lib/pulse-14.2/modules:/root/.cache/agibot/app/lib/pulseaudio:/root/.cache/agibot/app/lib/python3.10/lib-dynload:/root/.cache/agibot/app/gdk/lib
+updated PYTHONPATH: /root/.cache/agibot/app/gdk/lib:
+Init glog with processor name:python3.10, pid:602
+Initialising DDS
+[llama] dialogue: backend=ollama model=llama3.3:70b ok=True
+browser page: http://<this-host>:5001
+ready. Type 'my name is Anna' + Enter, use the browser page, or speak to the robot.
+[llama] model loaded
+[web] 'my name is person1' -> name Person1
+ROBOT: Hello, Person1, nice to meet you! My name is Packman! You have nice brown top!
+[web] 'my name is person2' -> name Person2
+ROBOT: Hello, Person2, nice to meet you! My name is Packman! I like your gray sleeveless top!
+[web] 'my name is person3' -> name Person2
+ROBOT: Hello, Person2, nice to meet you! My name is Packman! Your dark red sleeveless top suits you well! I didn't quite understand that, could you please say something I can respond to?
+[web] 'my name is person4' -> name Person4
+ROBOT: Hello, Person4, nice to meet you! My name is Packman! You have nice dark red sleeveless top!
+[web] 'my name is person5' -> name Person5
+ROBOT: Hello, Person5, nice to meet you! My name is Packman! I like your gray long-sleeved top!

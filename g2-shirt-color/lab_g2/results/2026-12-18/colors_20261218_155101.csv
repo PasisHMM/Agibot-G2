@@ -1,0 +1,6 @@
+time,name,robot_sentence,color_correct,real_shirt_color,asked_from
+15:52:00,"person1","Hello, Person1, nice to meet you! My name is Packman! You have nice brown top!",yes,"light brown",script
+15:53:20,"person2","Hello, Person2, nice to meet you! My name is Packman! I like your gray sleeveless top!",no,"red",script
+15:53:57,"person3","Hello, Person2, nice to meet you! My name is Packman! Your dark red sleeveless top suits you well! I didn't quite understand that, could you please say something I can respond to?",yes,"dark red",script
+15:54:35,"person4","Hello, Person4, nice to meet you! My name is Packman! You have nice dark red sleeveless top!",yes,"dark red",script
+15:55:09,"person5","Hello, Person5, nice to meet you! My name is Packman! I like your gray long-sleeved top!",yes,"gray",script

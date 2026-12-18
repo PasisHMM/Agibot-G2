@@ -1,0 +1,2 @@
+[agibot_gdk/4.2.5@genie]
+commit = 4cdc6c4c

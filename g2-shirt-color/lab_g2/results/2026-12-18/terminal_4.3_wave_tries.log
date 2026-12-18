@@ -1,0 +1,123 @@
+# 4.3 E3 step 2: one wave alone (bash robot/lab_wave.sh inside g2dev). Times in the GDK lines are CET (E1218 HH:MM).
+# Command each time:
+#   docker exec -it g2dev bash -lc 'source ~/.cache/agibot/app/env.sh && cd /root/g2_code/Agibot-G2/g2-shirt-color && bash robot/lab_wave.sh; echo "lab_wave exit=$?"'
+# Tries 1-6 used agibot_gdk 4.1.5 on the PC (robot: 4.2.5 after its 2026-12-17 update) -> config timeout, no motion.
+# Try 7 after reinstalling the GDK from the robot (4.2.5) -> the wave ran.
+
+## try 1 (15:05, robot as found: control_mode 255)
+Init glog with processor name:python3.10, pid:464
+Initialising DDS
+start: [-1.569, -1.575, 1.571, -1.571, 0.001, -0.001, -0.004]
+E1218 15:05:16.961340   464 config_manager.cpp:54] [python3.10][GDK]Failed to get configmc_impl_config.json: response timeout
+E1218 15:05:16.961396   464 motion_control_impl.cpp:595] [python3.10][GDK]Failed to get config parser for mc_impl_config.json
+E1218 15:05:16.961412   464 motion_control_impl.cpp:1257] [python3.10][GDK]MoveArmJoint request config failed
+keyframe 1: REJECTED RuntimeError('Failed to move arm')
+E1218 15:05:17.981477   464 config_manager.cpp:54] [python3.10][GDK]Failed to get configmc_impl_config.json: response timeout
+E1218 15:05:17.981513   464 motion_control_impl.cpp:595] [python3.10][GDK]Failed to get config parser for mc_impl_config.json
+E1218 15:05:17.981527   464 motion_control_impl.cpp:1257] [python3.10][GDK]MoveArmJoint request config failed
+Traceback (most recent call last):
+  File "/root/g2_code/Agibot-G2/g2-gestures/robot_play.py", line 78, in <module>
+    sys.exit(main())
+  File "/root/g2_code/Agibot-G2/g2-gestures/robot_play.py", line 68, in main
+    r.move_arm_joint(start, [0.5] * 7, 1)
+RuntimeError: Failed to move arm
+lab_wave exit=1
+
+## set_control_mode(1) (15:07, read-only otherwise)
+before: control_mode 255
+E1218 15:07:06.983409   543 motion_control_impl.cpp:1502] [python3.10][GDK]ControlModeRequest failed, reason: 
+set_control_mode(1) FAILED: RuntimeError('SetControlMode failed')
+after: control_mode 255 error 0
+
+## tries 2-7 (from the terminal tabs; repeated GDK lines shortened)
+
+## try 2 (15:12, after robot restart)
+Init glog with processor name:python3.10, pid:619
+Initialising DDS
+start: [-1.568, -1.576, 1.571, -1.57, 0.002, -0.001, -0.004]
+E1218 15:12:55.707880  619 config_manager.cpp:54] [python3.10][GDK]Failed to get configmc_impl_config.json: response timeout
+E1218 15:12:55.707880  619 motion_control_impl.cpp:595] [python3.10][GDK]Failed to get config parser for mc_impl_config.json
+E1218 15:12:55.707880  619 motion_control_impl.cpp:1257] [python3.10][GDK]MoveArmJoint request config failed
+keyframe 1: REJECTED RuntimeError('Failed to move arm')
+E1218 15:12:56.725696  619 config_manager.cpp:54] [python3.10][GDK]Failed to get configmc_impl_config.json: response timeout
+(... same three lines for the return-to-start move ...)
+RuntimeError: Failed to move arm
+lab_wave exit=1
+
+## try 3 (15:16, team: robot can move again)
+Init glog with processor name:python3.10, pid:721
+Initialising DDS
+start: [-1.57, -1.575, 1.571, -1.57, -0.0, -0.001, -0.001]
+E1218 15:16:29.670915  721 config_manager.cpp:54] [python3.10][GDK]Failed to get configmc_impl_config.json: response timeout
+E1218 15:16:29.670915  721 motion_control_impl.cpp:595] [python3.10][GDK]Failed to get config parser for mc_impl_config.json
+E1218 15:16:29.670915  721 motion_control_impl.cpp:1257] [python3.10][GDK]MoveArmJoint request config failed
+keyframe 1: REJECTED RuntimeError('Failed to move arm')
+E1218 15:16:30.691594  721 config_manager.cpp:54] [python3.10][GDK]Failed to get configmc_impl_config.json: response timeout
+(... same three lines for the return-to-start move ...)
+RuntimeError: Failed to move arm
+lab_wave exit=1
+
+## try 4 (15:17, try again)
+Init glog with processor name:python3.10, pid:762
+Initialising DDS
+start: [-1.569, -1.575, 1.571, -1.57, -0.0, -0.001, -0.001]
+E1218 15:17:09.410135  762 config_manager.cpp:54] [python3.10][GDK]Failed to get configmc_impl_config.json: response timeout
+E1218 15:17:09.410135  762 motion_control_impl.cpp:595] [python3.10][GDK]Failed to get config parser for mc_impl_config.json
+E1218 15:17:09.410135  762 motion_control_impl.cpp:1257] [python3.10][GDK]MoveArmJoint request config failed
+keyframe 1: REJECTED RuntimeError('Failed to move arm')
+E1218 15:17:10.427850  762 config_manager.cpp:54] [python3.10][GDK]Failed to get configmc_impl_config.json: response timeout
+(... same three lines for the return-to-start move ...)
+RuntimeError: Failed to move arm
+lab_wave exit=1
+
+## try 5 (15:23, from the tablet pose, control_mode 3)
+Init glog with processor name:python3.10, pid:841
+Initialising DDS
+start: [-1.466, -1.184, -0.481, -0.163, 0.791, -0.1, -0.034]
+E1218 15:23:28.996567  841 config_manager.cpp:54] [python3.10][GDK]Failed to get configmc_impl_config.json: response timeout
+E1218 15:23:28.996567  841 motion_control_impl.cpp:595] [python3.10][GDK]Failed to get config parser for mc_impl_config.json
+E1218 15:23:28.996567  841 motion_control_impl.cpp:1257] [python3.10][GDK]MoveArmJoint request config failed
+keyframe 1: REJECTED RuntimeError('Failed to move arm')
+E1218 15:23:30.014359  841 config_manager.cpp:54] [python3.10][GDK]Failed to get configmc_impl_config.json: response timeout
+(... same three lines for the return-to-start move ...)
+RuntimeError: Failed to move arm
+lab_wave exit=1
+
+## try 6 (15:26, with g2_app.py (dry-run) connected, robot mode 1)
+Init glog with processor name:python3.10, pid:1143
+Initialising DDS
+start: [-1.466, -1.184, -0.481, -0.163, 0.791, -0.1, -0.034]
+E1218 15:26:12.551546  1143 config_manager.cpp:54] [python3.10][GDK]Failed to get configmc_impl_config.json: response timeout
+E1218 15:26:12.551546  1143 motion_control_impl.cpp:595] [python3.10][GDK]Failed to get config parser for mc_impl_config.json
+E1218 15:26:12.551546  1143 motion_control_impl.cpp:1257] [python3.10][GDK]MoveArmJoint request config failed
+keyframe 1: REJECTED RuntimeError('Failed to move arm')
+E1218 15:26:13.568331  1143 config_manager.cpp:54] [python3.10][GDK]Failed to get configmc_impl_config.json: response timeout
+(... same three lines for the return-to-start move ...)
+RuntimeError: Failed to move arm
+lab_wave exit=1
+
+## mode_switch --mode base (~15:28, team's OK)
+current mode: idle new mode: base-gsa
+current mode: base-gsa new mode: base-gsa
+switch to base mode success (/home/agi/app/conf/manifest.d/base.json)
+## zero-motion check (gdk_zero_move_check.py) after that, still GDK 4.1.5 -> move to current FAILED after 1.0s: Failed to move arm (same timeout)
+
+## GDK reinstalled from the robot in g2dev (agibot_gdk 4.1.5 -> 4.2.5), zero-motion check:
+current [-1.465, -1.184, -0.481, -0.163, 0.791, -0.1, -0.034]
+move to current -> 0
+
+## try 7 (after 15:32, GDK 4.2.5): the wave ran
+Init glog with processor name:python3.10, pid:2124
+Initialising DDS
+start: [-1.463, -1.184, -0.481, -0.163, 0.791, -0.1, -0.034]
+keyframe 1: ok
+keyframe 2: ok
+keyframe 3: ok
+keyframe 4: ok
+keyframe 5: ok
+keyframe 6: ok
+keyframe 7: ok
+keyframe 8: ok
+returned to start
+collision pairs: [] [] error: 0
+lab_wave exit=0

@@ -1,0 +1,38 @@
+$ docker exec -it g2dev bash -lc 'source ~/.cache/agibot/app/env.sh && cd /root/g2_code/Agibot-G2/g2-shirt-color && git rev-parse --abbrev-ref HEAD && python3 g2_app.py --source g2 --tts print --asr none --dialogue llama --save-raw --gesture dry-run'
+updated LD_LIBRARY_PATH: :/root/.cache/agibot/app/lib:/root/.cache/agibot/app/lib/engines-3:/root/.cache/agibot/app/lib/ossl-modules:/root/.cache/agibot/app/lib/pulse-14.2/modules:/root/.cache/agibot/app/lib/pulseaudio:/root/.cache/agibot/app/lib/python3.10/lib-dynload:/root/.cache/agibot/app/gdk/lib
+updated PYTHONPATH: /root/.cache/agibot/app/gdk/lib:
+feature/packman-dialogue
+Init glog with processor name:python3.10, pid:18
+Initialising DDS
+[gesture] wave after greetings: backend=dry-run min_distance=1.5 m cooldown=15.0 s
+[llama] dialogue: backend=ollama model=llama3.3:70b ok=True
+browser page: http://<this-host>:5001
+ready. Type 'my name is Anna' + Enter, use the browser page, or speak to the robot.
+[llama] model loaded
+hi, my name is person6
+[terminal] 'hi, my name is person6' -> name Person6
+ROBOT: Hello, Person6, nice to meet you! My name is Packman! Please step a little closer so I can see you.
+[gesture] wave for Person6: skip (no target person)
+hi my nyme is person1
+[terminal] 'hi my nyme is person1' -> name None
+ROBOT: Hello, Person1, nice to meet you! My name is Packman! You have nice gray long-sleeved top!
+[gesture] wave for Person1: START (ok)
+[gesture] dry run: the robot would wave now
+hi, my name is person1
+[terminal] 'hi, my name is person1' -> name Person1
+ROBOT: Hello, Person1, nice to meet you! My name is Packman! I like your gray long-sleeved top!
+[gesture] wave for Person1: START (ok)
+[gesture] dry run: the robot would wave now
+^?How was your day?
+[terminal] '\x7fHow was your day?' -> name None
+ROBOT: It was nice, Person1, I just stood here and spoke to other visitors.
+What color is my shirt?
+[terminal] 'What color is my shirt?' -> name None
+ROBOT: Your shirt is gray, Person1.
+Who is Donald Trump?
+[terminal] 'Who is Donald Trump?' -> name None
+ROBOT: Donald Trump is the 45th President of the United States, serving from 2017 to 2021.
+Tell me a joke.
+[terminal] 'Tell me a joke.' -> name None
+ROBOT: Why don't scientists trust atoms? Because they make up everything, Person1!
+^C

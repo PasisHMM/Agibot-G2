@@ -119,13 +119,13 @@ Findings:
 
 | Said | ROBOT | intent (source, ms) | gesture |
 |---|---|---|---|
-| hi, my name is person1 | … Please step a little closer so I can see you. | intro (rules, 0.6) | skip (no target person) |
-| hi my nyme is person2 (typo) | … You have nice gray long-sleeved top! | intro (**llm**, 525) | START (ok), 1.85 m |
-| hi, my name is person2 (+76 s) | … I like your gray long-sleeved top! | intro (rules, 0.1) | START (ok), 1.90 m |
-| How was your day? | It was nice, person2, I just stood here and spoke to other visitors. | day (rules, 0.1) | – |
-| What color is my shirt? | Your shirt is gray, person2. | visual (rules, 1675) | – |
+| hi, my name is person6 | … Please step a little closer so I can see you. | intro (rules, 0.6) | skip (no target person) |
+| hi my nyme is person1 (typo) | … You have nice gray long-sleeved top! | intro (**llm**, 525) | START (ok), 1.85 m |
+| hi, my name is person1 (+76 s) | … I like your gray long-sleeved top! | intro (rules, 0.1) | START (ok), 1.90 m |
+| How was your day? | It was nice, person1, I just stood here and spoke to other visitors. | day (rules, 0.1) | – |
+| What color is my shirt? | Your shirt is gray, person1. | visual (rules, 1675) | – |
 | Who is Donald Trump? | Donald Trump is the 45th President …, serving from 2017 to 2021. | general (llm, 1639) | – |
-| Tell me a joke. | Why don't scientists trust atoms? Because they make up everything, person2! | general (llm, 992) | – |
+| Tell me a joke. | Why don't scientists trust atoms? Because they make up everything, person1! | general (llm, 992) | – |
 
 - The gate works for "no person" and "≥ 1.5 m → START". The dry run printed "the robot would wave now"; **the robot did not move (as designed)**. The team noticed that and asked why: a real wave is 4.3.
 - Not tested: cooldown (second greeting came 76 s later, > 15 s) and "person too close" (< 1.5 m).

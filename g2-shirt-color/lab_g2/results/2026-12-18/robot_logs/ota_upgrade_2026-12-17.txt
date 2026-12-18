@@ -1,0 +1,25 @@
+[2026-12-17 21:39:27] [I] [head] Executing remote command: cat /etc/os-release | grep BUILD_VERSION
+[2026-12-17 21:39:27] [I] [head] Executing remote command: nohup sudo update ota /userdata/update.img > /tmp/nohup.log 2>&1 &
+[2026-12-17 21:39:27] [I] [head] Executing remote command: tar -zxf /home/agi/head_app.tar.gz -C /home/agi && sudo rm -rf /home/agi/app && sudo rm -f /home/agi/head_app.tar.gz && cd /home/agi/interaction_integration_g2_release-g2-0.4.8 && sudo bash ./install.sh && cd /home/agi && sudo rm -rf /home/agi/interaction_integration_g2_release-g2-0.4.8
+[2026-12-17 21:39:27] [I] [head] Executing remote command: sudo bash -c 'cd /agibot/data/resources/audio && chmod +x ./*'
+[2026-12-17 21:39:27] [I] [head] Executing remote command: sudo bash -c 'cd /agibot/data/resources/face_ui && chmod +x ./*'
+[2026-12-17 21:39:27] [I] [head] Executing remote command: sudo systemctl restart agibot-agent && sudo systemctl restart hal-audio
+[2026-12-17 21:45:29] [I] [power_board] chassis_motor version 1.14.09 already matches target, skipping upgrade.
+[2026-12-17 21:45:29] [I] [ota_master] 升级中, 切换版本状态
+[2026-12-17 21:45:29] [I] [arm_rokea] warning: xservo_* firmware file not found in /data/ota/a2d_OTA_G02_full_Release_v250_Thor_1103/arm_rokea, skipping
+[2026-12-17 21:45:30] [I] [head] Executing remote command: true
+[2026-12-17 21:45:30] [I] [ota_master] 升级中, 重启状态
+[2026-12-17 21:48:04] [I] [ota_master] 升级中, 检查版本状态
+[2026-12-17 21:48:28] [I] [arm_rokea] warning: xservo_* firmware file not found in /data/ota/a2d_OTA_G02_full_Release_v250_Thor_1103/arm_rokea, skipping
+[2026-12-17 21:49:01] [I] [head] Executing remote command: mountpoint -q /mnt/shared/head && echo MOUNTED || echo NOT_MOUNTED
+[2026-12-17 21:49:01] [I] [head] Executing remote command: set -e; if [ ! -d "/mnt/shared/head/agibot_latest/agibot" ]; then   echo "No snapshot at /mnt/shared/head/agibot_latest/agibot"; exit 1; fi; sudo tar --ignore-case --exclude='log' --exclude='logs' --exclude='log_*' --exclude='*_log' --exclude='*_logs' --exclude='*.log' --exclude='*.log.*' -C "/mnt/shared/head/agibot_latest" -cf - agibot | sudo tar --ignore-case --exclude='log' --exclude='logs' --exclude='log_*' --exclude='*_log' --exclude='*_logs' --exclude='*.log' --exclude='*.log.*' -C /userdata/ -xf -; echo 'Restore completed'
+[2026-12-17 21:49:01] [I] [head] Executing remote command: cat /agibot/software/version.json
+[2026-12-17 21:49:01] [I] [head] Executing remote command: cat /etc/os-release | grep BUILD_VERSION
+[2026-12-17 21:49:01] [I] [head] Executing remote command: [ -f /data/guangtie/VERSION ] && echo EXISTS || echo MISSING
+[2026-12-17 21:49:01] [I] [head] Executing remote command: head -n 1 /data/guangtie/sdk/VERSION
+[2026-12-17 21:49:01] [I] [head] Executing remote command: sudo -S -p '' bash -c "cd /home/agi && tar -zxf /home/agi/head_customer.tar.gz -C /data && rm -f /home/agi/head_customer.tar.gz && bash /data/local/install_customer.sh" <<< '2' 2>&1
+[2026-12-17 21:49:01] [I] [head] Executing remote command: [ -f /data/guangtie/VERSION ] && echo EXISTS || echo MISSING
+[2026-12-17 21:49:01] [I] [head] Executing remote command: head -n 1 /data/guangtie/VERSION
+[2026-12-17 21:49:01] [I] [head] Executing remote command: head -n 1 /data/guangtie/sdk/VERSION
+[2026-12-17 21:49:01] [I] [head] Executing remote command: ls /data/guangtie/installed
+[2026-12-17 21:49:14] [I] [ota_master] 升级成功
