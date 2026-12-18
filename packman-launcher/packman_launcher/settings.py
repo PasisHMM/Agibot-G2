@@ -35,7 +35,7 @@ def _default_demos() -> dict[str, Demo]:
     return {
         "isaac_sim": Demo("isaac_sim", REPO_URL, folder, "g2-shirt-color/sim/demo_full.sh", "--scene basic",
                           "http://localhost:8080"),     # dashboard of demo_full.sh
-        "robot": Demo("robot", REPO_URL, folder, "g2-shirt-color/lab_g2/g2_demo.sh", "",
+        "robot": Demo("robot", REPO_URL, folder, "g2-shirt-color/lab_g2/g2_demo.sh", "--wave",   # arm waves on greeting
                       "http://localhost:5001"),         # live camera + greeting page of g2_app.py
     }
 

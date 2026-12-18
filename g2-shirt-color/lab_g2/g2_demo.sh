@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # G2 shirt-color demo on the lab PC: ONE script for the whole lab guide (steps P0.1 ... P10.2).
 # It does every SCRIPT step by itself and stops only where a person has to do something.
-# It NEVER moves the robot: it only reads the head camera.
+# Without --wave it NEVER moves the robot: it only reads the head camera.
+# With --wave the robot's RIGHT ARM waves once after a greeting (person at least 1.5 m away, one wave at a time,
+# 15 s apart, at most 20 per run). The script asks for the emergency-stop person first.
 #
 # Copy-paste into a normal terminal on the lab PC (Ctrl+Alt+T, then Ctrl+Shift+V, Enter):
 #
@@ -12,6 +14,7 @@
 #   --collect    only save the results for the team (P10.1)
 #   --no-pull    do not update our code from GitHub (P7.1)
 #   --keep       at the end leave the program and the container running
+#   --wave       MOVES THE ROBOT: wave the right arm after a greeting (robot/lab_wave.sh, verified 2026-12-18)
 #   -h, --help   this text
 # Environment overrides: G2_IF=enp5s0 (network card), G2_REPO_URL=..., G2_TEXT_PREFIX="my name is",
 #   G2_APP_CONFIG=configs/robot_face_exposure.yaml (extra config for the shirt-color program),
@@ -43,14 +46,15 @@ COLORS="$LOGDIR/colors_$STAMP.csv"
 CAM_OUT="$LOGDIR/camera_test_$STAMP.txt"            # full output of the camera test (P6.1)
 APPLOG="outputs/app/app_$STAMP.log"                  # relative to APP_DIR
 
-MODE=run; NO_PULL=0; KEEP=0
+MODE=run; NO_PULL=0; KEEP=0; WAVE=${G2_WAVE:-0}
 for a in "$@"; do
   case "$a" in
     --stop) MODE=stop;;
     --collect) MODE=collect;;
     --no-pull) NO_PULL=1;;
     --keep) KEEP=1;;
-    -h|--help) echo "options: --stop | --collect | --no-pull | --keep   (see g2-shirt-color/lab_g2/README.md)"; exit 0;;
+    --wave) WAVE=1;;
+    -h|--help) echo "options: --stop | --collect | --no-pull | --keep | --wave   (see g2-shirt-color/lab_g2/README.md)"; exit 0;;
     *) echo "unknown option: $a (try --help)"; exit 1;;
   esac
 done
@@ -299,8 +303,10 @@ run_app)  # P8.1, started with 'docker exec -d'
   cd "$APP_DIR" || exit 1
   mkdir -p outputs/app
   load_gdk >> "outputs/app/app_$STAMP.log" 2>&1 || exit 1
+  WAVE_ARGS=()
+  [ "${WAVE:-0}" = 1 ] && WAVE_ARGS=(--gesture command --gesture-cmd "bash robot/lab_wave.sh" --gesture-confirm-estop)
   exec python3 -u g2_app.py --source g2 --tts print --asr none --port "$PORT" --save-raw ${APP_CONFIG:+--config "$APP_CONFIG"} \
-    --dialogue "${DIALOGUE:-template}" ${LLM_MODEL:+--llm-model "$LLM_MODEL"} \
+    --dialogue "${DIALOGUE:-template}" ${LLM_MODEL:+--llm-model "$LLM_MODEL"} "${WAVE_ARGS[@]}" \
     </dev/null >> "outputs/app/app_$STAMP.log" 2>&1 ;;
 app_running)
   pgrep -f "g2_app.py" >/dev/null ;;
@@ -398,6 +404,18 @@ cat <<EOF
    P0.4  The robot's own "grasp demo" is NOT running. (Not sure? Ask the project team.)
 EOF
 ask_yn "Are all four points true?" n || die "safety check not confirmed" "Fix the point that is not true, then start the script again."
+if [ "$WAVE" = 1 ]; then
+  cat <<EOF
+   WAVE IS ON (--wave): after each greeting the robot's RIGHT ARM waves once (about 25 s), only when the
+   greeted person stands at least 1.5 m from the camera. Keep everybody 1.5 m away from the robot and keep
+   the person at the EMERGENCY STOP for the whole run.
+EOF
+  if ask_yn "Wave on: is the emergency stop manned and nobody within 1.5 m of the robot?" n; then
+    ok "wave ON: the right arm waves after a greeting"
+  else
+    WAVE=0; warn "wave OFF for this run: the robot will not move"
+  fi
+fi
 ST[P0]=OK
 
 # ------------------------------------------------------------------ Part 1: cable
@@ -592,7 +610,7 @@ cin app_running && { info "an old copy of the program is running, stopping it fi
 read -r SEEN _ < <(cin counts)
 [ -n "$APP_CONFIG" ] && info "extra program config: $APP_CONFIG"
 dk exec -d -e "APP_DIR=$APP_DIR" -e "STAMP=$STAMP" -e "PORT=$PORT" -e "APP_CONFIG=$APP_CONFIG" \
-  -e "DIALOGUE=$DIALOGUE" -e "LLM_MODEL=$LLM_MODEL" "$CT" bash /tmp/g2lab.sh run_app \
+  -e "DIALOGUE=$DIALOGUE" -e "LLM_MODEL=$LLM_MODEL" -e "WAVE=$WAVE" "$CT" bash /tmp/g2lab.sh run_app \
   || die "could not start g2_app.py"
 APP_STARTED=1
 ready=0

@@ -25,8 +25,9 @@ MAX_LOG_LINES = 5000
 POLL_MS = 100
 _EMOJI = re.compile("[\u2600-\u27bf\U00010000-\U0010ffff]\ufe0f?")   # colour emoji can crash Tk on Ubuntu 22.04
 CONFIRM = {
-    "robot": "This starts the PHYSICAL robot script.\n\nMake sure the robot area is clear and the "
-             "emergency stop is within reach.\n\nLaunch now?",
+    "robot": "This starts the PHYSICAL robot script.\n\nWith --wave the robot's RIGHT ARM waves after a "
+             "greeting (person at least 1.5 m away).\n\nMake sure nobody is within 1.5 m of the robot and a "
+             "person stays at the emergency stop.\n\nLaunch now?",
 }
 
 

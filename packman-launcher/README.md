@@ -5,9 +5,9 @@ A small desktop window for the lab's Ubuntu PC. It updates and starts the two de
 | Tab | Starts | Arguments |
 |---|---|---|
 | **Isaac Sim demo** | `g2-shirt-color/sim/demo_full.sh` | `--scene basic` |
-| **Physical AGIBOT G2** | `g2-shirt-color/lab_g2/g2_demo.sh` (asks for confirmation first) | none |
+| **Physical AGIBOT G2** | `g2-shirt-color/lab_g2/g2_demo.sh` (asks for confirmation first) | `--wave` |
 
-The folder is the clone that contains this launcher. You can change every field; changes are saved. The robot script reads the camera and shows the answers as text. It never moves the robot, so it does not wave.
+The folder is the clone that contains this launcher. You can change every field; changes are saved. The robot script reads the camera and shows the answers as text. With `--wave` (the default in the robot tab) the robot's right arm waves once after a greeting when the person stands at least 1.5 m away; the script asks for the emergency-stop person first. Remove `--wave` from Arguments and the robot never moves.
 
 It needs only `python3` and `python3-tk`, plus `git` for Download/Update. It does not need Isaac Sim, ROS 2, GDK, YOLO or Ollama.
 

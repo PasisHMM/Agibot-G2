@@ -4,7 +4,7 @@ One script, `g2_demo.sh`, runs every step of the lab guide
 ("G2 robot: connect to the lab PC and run the YOLO shirt-color demo", steps P0.1–P10.2).
 It runs the automatic steps by itself and stops only when a person has to do something
 (safety check, cable, standing in front of the robot, checking the color).
-**It never moves the robot.** It only reads the head camera.
+**Without `--wave` it never moves the robot**; it only reads the head camera. With `--wave` the right arm waves once after a greeting (see Options).
 
 Step-by-step guide for the lab (version 2, Dec 16, 2026, with the P6.1 camera-test fix):
 [G2 Robot Connect to the PC and run the YOLO Shirt Color Demo.md](G2%20Robot%20Connect%20to%20the%20PC%20and%20run%20the%20YOLO%20Shirt%20Color%20Demo.md)
@@ -29,6 +29,7 @@ Options go after the closing bracket, for example `bash <(curl ... ) --stop`:
 | `--collect` | only save the results (P10.1) |
 | `--no-pull` | do not update our code from GitHub |
 | `--keep` | leave the program and container running at the end |
+| `--wave` | **moves the robot**: the right arm waves once after a greeting (person ≥ 1.5 m, 15 s apart, max 20); asks for the emergency-stop person first |
 
 Environment overrides: `G2_IF=enp5s0` (network card), `G2_REPO_URL=...`, `G2_TEXT_PREFIX="my name is"`, `G2_APP_CONFIG=configs/robot_face_exposure.yaml` (extra config for the program, e.g. the face-based exposure backup).
 
