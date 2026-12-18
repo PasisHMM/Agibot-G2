@@ -1,7 +1,7 @@
 # Lab test: `feature/packman-dialogue` (2026-12-18)
 
 Test sheet: `docs/LAB_TEST_2026-12-18_packman-dialogue.md`. Lab PC `Precision-5860-Tower`, run by Claude Code.
-Status: steps 1, 2, 3.1, 3.2, 3.3, 3.7 (evidence) done. 3.4–3.6 and 4.x still open (they need a real terminal, the team member, and for 4.x the robot).
+Status: steps 1, 2, 3.1–3.4, 3.7 (evidence) done. 3.5–3.6 and 4.x still open (they need a real terminal, the team member, and for 4.x the robot).
 
 ## 1. Branch
 
@@ -59,8 +59,24 @@ All 8 as expected. Notes:
 - Garments: perception over the run: red / blue / light green, all `long-sleeved top` (~1100–1400 frames each, ~200 `unknown` while the camera sweeps). Checked on annotated frames: the red and blue people do wear long sleeves. "light green" for the green person is a shade, OK.
 - Robot visibility (3.7): this run (virtual camera) has **no** `physics payload unloaded` line in `sim.log`, and `/genie` is still in the Isaac Sim stage tree. The disappearance trigger did not occur in this mode; the robot was not checked from an outside view.
 
-### 3.4–3.6
-Not run yet.
+3.3 evaluation (`evaluation_report.md`): shirt-color accuracy **1.0** on 7211 person observations (red 1.2 m, blue 1.7 m, green 2.2 m), unknown 0.0; YOLO ~14 ms, ~30 fps; Llama 8 questions, 0 failures (median 459 ms incl. presets, p95 2429 ms).
+Stopping: the demo was stopped early with SIGINT to `demo_full.sh` (its cleanup trap). Its Isaac Sim process (`spawn_people_publish.py`) and `rqt_image_view` stayed running after the script exited and had to be stopped separately. Same in 3.4. Worth fixing in the cleanup.
+
+### 3.4 Full demo without Llama (`--scene basic --no-llm`)
+Output `outputs/full_demo_20261218_144540`. Startup all OK (`LLM=off`, no `llm.log`). The YOLO node answers `/shirt_color/utterance` itself (`respond_to_utterance` true) and only when a name is found.
+
+| Said | `/shirt_color/sentence` |
+|---|---|
+| Hi, my name is Anna. | Hello Anna, nice to meet you! You have a nice blue long-sleeved top. (votes blue 5/5, 105 ms) |
+| How was your day? | (no answer: no name) |
+| What color is my shirt? | (no answer: no name) |
+| Hey, I'm Max. | Hello Max, nice to meet you! You have a nice blue long-sleeved top. (votes blue 5/5, 102 ms) |
+| Who is Donald Trump? | (no answer: no name) |
+
+Camera was on the blue person (2.0 m) at those times. Evaluation: accuracy **1.0** on 2334 observations, unknown 0.0. Template fallback works; without Llama, questions without a name get no answer (by design).
+
+### 3.5–3.6
+Not run yet. Container `geniesim3` left running.
 
 ### 3.7 Robot disappearance (read-only evidence)
 - Every earlier full-demo `sim.log` that has the line shows `robot turns with the camera (physics payload unloaded: ['/genie'])` (e.g. `full_demo_20261214_130840/sim.log:470`). **The list contains `/genie`.**
@@ -75,3 +91,4 @@ Not run yet.
 - Router quality on unseen phrasings: good in 3.2 (8/8).
 - Llama outdated facts (Trump example).
 - Wave log line shows the utterance instead of the visitor name (`llm_bridge.py:134`).
+- `demo_full.sh` cleanup leaves Isaac Sim and `rqt_image_view` running after SIGINT (seen in 3.3 and 3.4).
