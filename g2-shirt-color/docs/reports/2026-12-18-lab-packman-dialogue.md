@@ -1,7 +1,7 @@
 # Lab test: `feature/packman-dialogue` (2026-12-18)
 
 Test sheet: `docs/LAB_TEST_2026-12-18_packman-dialogue.md`. Lab PC `Precision-5860-Tower`, run by Claude Code.
-Status: steps 1, 2, 3.1, 3.2, 3.7 (evidence) done. 3.3–3.6 and 4.x still open (they need a real terminal, the team member, and for 4.x the robot).
+Status: steps 1, 2, 3.1, 3.2, 3.3, 3.7 (evidence) done. 3.4–3.6 and 4.x still open (they need a real terminal, the team member, and for 4.x the robot).
 
 ## 1. Branch
 
@@ -36,7 +36,30 @@ Answers read by hand:
 - Grammar in one greeting preset: "You have nice blue shirt!" (missing "a").
 - "Your suit looks classy!" for person2 comes from the check's scripted perception, not from vision (vision never says "suit": known limit).
 
-### 3.3–3.6
+### 3.3 Full demo (`--scene basic --gesture dry-run`)
+Run inside the container with `--minutes 15` (no TTY for the host wrapper / Ctrl+C). Output `outputs/full_demo_20261218_143803`.
+Startup: all stages OK (Isaac Sim scene, camera topic 70 Hz, YOLO on cuda:0 ~30 fps, Llama bridge ready, dashboard :8080).
+Utterances sent with `ros2 topic pub --once /shirt_color/utterance`, 12 s apart. Names are the sheet's scripted test names.
+
+| Said | Answer | Tag |
+|---|---|---|
+| Hi, my name is Anna. | Hello, Anna, nice to meet you! My name is Packman! You have nice red long-sleeved top! | GREETING 0 ms + wave dry-run START |
+| How has your day been? | It was nice, Anna, I just stood here and spoke to other visitors. | PRESET 0 ms |
+| Who is Donald Trump? | Donald Trump is the 45th President of the United States, serving from 2017 to 2021. | LLM 2429 ms |
+| What color is my shirt? | Your shirt is red, Anna. | LLM 1831 ms |
+| Tell me a joke. | Why don't scientists trust atoms? Because they make up everything. | LLM 1758 ms |
+| Hey, I'm Max. | Hello, Max, nice to meet you! My name is Packman! I like your light green long-sleeved top! | GREETING 0 ms + wave START |
+| How was your day? | Thank you for asking, Max! But nothing special happened today. | PRESET 0 ms (Max, not Anna) |
+| Hi, I'm Max. What is the capital of Germany? | Hello, Max, … Your blue long-sleeved top suits you well! The capital of Germany is Berlin. | GREETING 917 ms + wave START |
+
+All 8 as expected. Notes:
+- The combined line is logged as one `GREETING` (917 ms, includes the Llama part), not `GREETING` + `LLM` as the sheet says.
+- Wave log uses the whole utterance as the name: `[gesture] wave for Hi, my name is Anna.: START (ok)`. `llm_bridge.py:134` passes `a.get("user")`; it should pass the extracted visitor name. Cosmetic.
+- No cooldown skip seen (greetings were ≥ 27 s apart; bridge cooldown 10 s).
+- Garments: perception over the run: red / blue / light green, all `long-sleeved top` (~1100–1400 frames each, ~200 `unknown` while the camera sweeps). Checked on annotated frames: the red and blue people do wear long sleeves. "light green" for the green person is a shade, OK.
+- Robot visibility (3.7): this run (virtual camera) has **no** `physics payload unloaded` line in `sim.log`, and `/genie` is still in the Isaac Sim stage tree. The disappearance trigger did not occur in this mode; the robot was not checked from an outside view.
+
+### 3.4–3.6
 Not run yet.
 
 ### 3.7 Robot disappearance (read-only evidence)
@@ -51,3 +74,4 @@ Not run yet.
 - Suit never detected by vision.
 - Router quality on unseen phrasings: good in 3.2 (8/8).
 - Llama outdated facts (Trump example).
+- Wave log line shows the utterance instead of the visitor name (`llm_bridge.py:134`).
